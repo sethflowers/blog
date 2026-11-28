@@ -181,3 +181,21 @@ heading was cut off).
   store a choice by its position), and a random person still picks from the first ten (the Hair tab's
   own dice picks from all 23). Checked by loading 1.1's code beside the new one: the same people for
   every seed tried, and 1.1's codes open the same. The test pins Person 1234 so this can't drift.
+
+## Version 1.3: made for children; toon outlines fixed
+
+- **No genital or nipple sliders.** Children use this, so MakeHuman's "Genital volume" (bulge),
+  "Nipple size" and "Nipple point" sliders are gone: never shown, never randomised into a person,
+  never applied, and their shapes aren't in the data any more. Each keeps its place in the controls
+  list as a hidden placeholder, because character codes number the controls; and a random person
+  still draws a number for each (and throws it away), so every seed number gives the same person.
+  (The base mesh never drew genitals: they're a separate helper MakeHuman uses for clothes, and every
+  outfit covers the body.) Test: no such sliders shown, no such shapes in the data.
+- **Toon outlines** showed as black marks in every crease of the face: the corners of the mouth, the
+  nostrils, the eyelids, the ears. The outline is an inside-out copy of the mesh pushed out along its
+  normals; in a crease that shell pokes through in front of the face. It's now also pushed back along
+  the line of sight by 3% of its distance, which doesn't move the line on screen but keeps the shell
+  behind the face, so only the silhouette (the jaw against the neck, the head against the background)
+  gets a line.
+- **Toon shading** was three hard bands of light for each light in the studio, which broke the face
+  into blotchy patches: now two tones with a narrow soft edge.

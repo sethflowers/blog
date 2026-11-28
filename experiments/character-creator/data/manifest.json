@@ -1357,11 +1357,9 @@
    "name": "bulge-decr|incr",
    "group": "Pelvis",
    "tab": "Torso",
-   "targets": [
-    "mod/bulge-decr",
-    "mod/bulge-incr"
-   ],
-   "label": "Genital volume"
+   "targets": [],
+   "label": "",
+   "hidden": true
   },
   {
    "name": "hand-fingers-distance-decr|incr",
@@ -1717,21 +1715,17 @@
    "name": "nipple-size-decr|incr",
    "group": "Breast",
    "tab": "Gender",
-   "targets": [
-    "mod/nipple-size-decr",
-    "mod/nipple-size-incr"
-   ],
-   "label": "Nipple size"
+   "targets": [],
+   "label": "",
+   "hidden": true
   },
   {
    "name": "nipple-point-decr|incr",
    "group": "Breast",
    "tab": "Gender",
-   "targets": [
-    "mod/nipple-point-decr",
-    "mod/nipple-point-incr"
-   ],
-   "label": "Nipple point"
+   "targets": [],
+   "label": "",
+   "hidden": true
   },
   {
    "name": "measure-neck-circ-decr|incr",

@@ -101,6 +101,7 @@ export function initControls(manifest, assets){
     return { ...c, options: [...c.options, ...extra] };
   });
   for (const s of manifest.sliders){
+    if (s.hidden){ CONTROLS.push({ type: 'slider', key: 'mods.' + s.name, label: '', cat: 'none', group: '', min: -1, max: 1, def: 0, part: 'shape', mod: true, hidden: true }); continue; }
     const cat = s.tab === 'Face' ? GROUP_CAT[s.group] || 'face' : 'shape';
     const group = s.tab === 'Face' ? GROUP_LABEL[s.group] || s.group : s.group.replace(/^Measure /, '');
     const two = s.targets.length === 2;
@@ -165,6 +166,7 @@ export function upgrade(spec){
   for (const c of CONTROLS){
     const v = get(spec, c.key);
     if (v === undefined || v === null) continue;
+    if (c.hidden) continue;
     if (c.type === 'slider' && Number.isFinite(v)){ const q = snap(c, clamp(v, c.min, c.max)); if (!c.mod || q) set(s, c.key, q); }
     else if (c.type === 'color' && (v === 'auto' || v === 'none' || /^#[0-9a-f]{6}$/i.test(v))) set(s, c.key, String(v).toLowerCase());
     else if (c.type === 'choice' && c.options.some((x) => x.value === v)) set(s, c.key, v);
@@ -263,6 +265,7 @@ export function randomize(spec, cat, seed = 1 + Math.floor(Math.random() * MAX_S
   const male = s.macro.gender > 0.5, dark = s.macro.african > 0.5, asian = s.macro.asian > 0.5, old = s.macro.age > 55;
   for (const c of CONTROLS){
     if (!want(c)) continue;
+    if (c.mod && c.hidden){ normal(0.08); continue; }   // (hidden: still drawn, so later draws are the same)
     if (c.mod){ const sd = c.cat === 'shape' ? 0.08 : 0.13; set(s, c.key, clamp(c.min < 0 ? normal(sd) : Math.max(0, normal(sd)), c.min, c.max)); continue; }
     switch (c.key){
       // (a random person keeps the first ten styles, so seed numbers made before more hair arrived still

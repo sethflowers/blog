@@ -88,6 +88,7 @@ export function modWeights(sliders, mods){
   for (const s of sliders){
     const v = mods[s.name];
     if (!v) continue;
+    if (!s.targets.length) continue;   // (hidden sliders have no shapes)
     if (s.targets.length === 2){ if (v < 0) out.push([s.targets[0], -v]); else out.push([s.targets[1], v]); }
     else out.push([s.targets[0], v]);
   }
