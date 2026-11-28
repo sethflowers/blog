@@ -8,9 +8,10 @@
 //   { kind: 'choices', label, get(), set(v), options: [{ value, label, swatch }], grid }
 //   { kind: 'cards', items: [{ label, img, on, go, actions: [{ label, go, danger }] }] }
 //   { kind: 'buttons', items: [{ label, go, on }] }
-//   { kind: 'text', text }   { kind: 'code', text }   { kind: 'input', placeholder, button, go(value) }  (inputs: screen only)
+//   { kind: 'text', text }   { kind: 'code', text }   { kind: 'qr', text } (a QR code of the text)   { kind: 'input', placeholder, button, go(value) }  (inputs: screen only)
 import * as THREE from 'three';
 import { clamp, roundRect, wrapText } from './util.js';
+import { qrCanvas } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -148,6 +149,7 @@ export class ScreenPanel {
       d.appendChild(w);
     } else if (r.kind === 'text') d.appendChild(el('div', 'note', r.text));
     else if (r.kind === 'code') d.appendChild(el('div', 'code', r.text));
+    else if (r.kind === 'qr'){ const im = el('img', 'qr'); im.src = qrCanvas(r.text, 420).toDataURL(); im.alt = 'QR code'; d.appendChild(im); }
     else if (r.kind === 'input'){
       const w = el('div', 'prow'), i = el('input', 'txt'); i.placeholder = r.placeholder || ''; i.style.flex = '1 1 160px';
       i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') r.go(i.value); });
@@ -273,6 +275,11 @@ export class VRBoard {
         });
       });
       return y + Math.ceil(r.items.length / cols) * (h + gap) + 10;
+    }
+    if (r.kind === 'qr'){
+      if (!this.qrCache || this.qrCache.text !== r.text) this.qrCache = { text: r.text, c: qrCanvas(r.text, 420) };
+      const sz = Math.min(360, CW); g.imageSmoothingEnabled = false; g.drawImage(this.qrCache.c, X, y, sz, sz); g.imageSmoothingEnabled = true;
+      return y + sz + 14;
     }
     if (r.kind === 'text' || r.kind === 'code'){
       g.font = r.kind === 'code' ? 'bold 30px monospace' : '25px sans-serif'; g.fillStyle = r.kind === 'code' ? '#ffe08a' : '#c8c4ba'; g.textAlign = 'left';

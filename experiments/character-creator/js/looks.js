@@ -60,6 +60,20 @@ function pores(){
   poreTex.needsUpdate = true;
   return poreTex;
 }
+// strands for the spiked styles made in prochair.js: streaks along the spike, darker at the root
+let strands = null;
+function strandTex(){
+  if (strands) return strands;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+  const g = c.getContext('2d');
+  let seed = 3; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 700; i++){ const x = r() * 128, v = 90 + r() * 140 | 0; g.strokeStyle = `rgba(${v},${v},${v},0.55)`; g.lineWidth = 0.6 + r() * 1.4; g.beginPath(); g.moveTo(x, 256); g.lineTo(x + (r() - 0.5) * 6, r() * 80); g.stroke(); }
+  const grd = g.createLinearGradient(0, 256, 0, 0); grd.addColorStop(0, 'rgba(0,0,0,0.45)'); grd.addColorStop(0.35, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(255,255,255,0.12)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 256);
+  strands = new THREE.CanvasTexture(c); strands.colorSpace = THREE.SRGBColorSpace; strands.wrapS = THREE.RepeatWrapping; strands.anisotropy = 4;
+  return strands;
+}
 // a 3-band light ramp for toon shading
 let toonRamp = null;
 function ramp(){
@@ -151,7 +165,7 @@ export class Looks {
     for (const [id, part] of human.parts){
       if (!part.mesh.visible) continue;
       const d = part.def, k = d.kind;
-      const tex = d.tex.map ? await loadTex(d.tex.map) : null;
+      const tex = d.tex.map ? await loadTex(d.tex.map) : d.proc ? strandTex() : null;
       let m;
       if (k === 'eyes'){
         const eye = manifest.eyes.find((e) => e.id === spec.eyes.color) || manifest.eyes[0];
@@ -183,7 +197,7 @@ export class Looks {
         // and a soft blended layer for the wispy ends
         softLayer(part, m, this.mat('hairsoft' + id, () => { const mm = m.clone(); mm.alphaToCoverage = false; mm.alphaTest = 0.04; mm.transparent = true; mm.depthWrite = false; return mm; }));
       } else {
-        const fabric = k === 'outfit' || k === 'hat' || k === 'shoes';
+        const fabric = k === 'outfit' || k === 'hat' || k === 'shoes' || k === 'top' || k === 'bottom';
         m = this.mat('p' + id, () => {
           if (clay) return new THREE.MeshStandardMaterial({ color: CLAY, roughness: 0.85 });
           if (toon){ const mm = new THREE.MeshToonMaterial({ gradientMap: ramp() }); blurMap(mm, 1.5); return mm; }
@@ -193,10 +207,15 @@ export class Looks {
           m.map = tex;
           if (d.tex.normal && real){ m.normalMap = await loadTex(d.tex.normal, false); }
           if (d.tex.ao && !toon){ const ao = await loadTex(d.tex.ao, false); ao.channel = 0; m.aoMap = ao; m.aoMapIntensity = 0.8; }
-          const tint = k === 'outfit' ? spec.outfit.tint : k === 'shoes' ? spec.outfit.shoeTint : k === 'hat' ? spec.outfit.hatTint : null;
+          const tint = { outfit: spec.outfit.tint, shoes: spec.outfit.shoeTint, hat: spec.outfit.hatTint, top: spec.outfit.topTint, bottom: spec.outfit.bottomTint }[k] || null;
           if (tint && tint !== 'none') m.color.setRGB(...linHex(tint).map((v) => Math.min(1.6, 0.25 + v * 1.6))); else m.color.set('#ffffff');
         }
         if (d.alpha){ m.alphaTest = 0.5; m.side = THREE.DoubleSide; }
+        // (and draw them a hair in front of the skin under them)
+        // a top over the bottoms' waistband (an untucked shirt), both over the skin under them
+        const bias = k === 'top' ? 2 : (k === 'bottom' || (!d.del && k === 'outfit')) ? 1 : 0;
+        m.polygonOffset = bias > 0; m.polygonOffsetFactor = -bias; m.polygonOffsetUnits = -4 * bias;
+        if (k === 'glasses' && d.alpha){ m.alphaTest = 0.02; m.transparent = true; m.depthWrite = false; part.mesh.renderOrder = 9; }
       }
       m.needsUpdate = true;
       part.mesh.material = m;
@@ -204,7 +223,7 @@ export class Looks {
     // let go of textures nobody wears any more (a 2048 px skin is 16 MB on the graphics card)
     const used = new Set();
     for (const m of [human.body.material, ...human.allMeshes().map((x) => x.material)]) for (const k of ['map', 'normalMap', 'aoMap']) if (m && m[k]) used.add(m[k]);
-    for (const [key, pr] of texCache){ const t = await pr; if (t && !used.has(t) && t !== poreTex){ t.dispose(); texCache.delete(key); } }
+    for (const [key, pr] of texCache){ const t = await pr; if (t && !used.has(t) && t !== poreTex && t !== strands){ t.dispose(); texCache.delete(key); } }
     // toon outlines
     human.setOutlines(toon ? 0.0012 + 0.0035 * spec.style.outline : 0, () => this.mat('outline', () => outlineMaterial(0.003)));
   }

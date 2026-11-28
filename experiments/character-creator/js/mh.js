@@ -10,6 +10,7 @@
 // Data is found next to this file (../data/), with this file's own ?v= on every address, so the js/
 // and data/ folders can be copied into another game as they are.
 import * as THREE from 'three';
+import { makeSpikedHair } from './prochair.js';
 
 const HERE = new URL(import.meta.url);
 const VQ = HERE.search;   // '?v=1.0'
@@ -50,6 +51,8 @@ export function loadHumanData(progress){
       T.set(names[t], { idx, d: targets.delta.subarray(o * 3, (o + n) * 3), s: targets.scale[t] });
     }
     const parts = assets.meta.assets.map((a) => ({ ...a, refs: assets[a.key + 'refs'], w: assets[a.key + 'w'], off: assets[a.key + 'off'], uv: assets[a.key + 'uv'], index: assets[a.key + 'index'], del: assets[a.key + 'del'] || null }));
+    // and the spiked styles made here (after the rest: codes number the hair choices in this order)
+    parts.push(...makeSpikedHair(base));
     return { manifest, base, targets: T, parts };
   })();
   return dataPromise;
@@ -232,6 +235,7 @@ export class Human {
       this.body.updateMorphTargets();
     }
     for (const part of this.parts.values()) if (part.mesh.visible) this.fitPart(part);
+    this.hairUnderHat();
     this.placeBones();
     // feet on the floor (shoes count)
     let low = minY;
@@ -327,6 +331,12 @@ export class Human {
     part.minY = minY;
     geo.attributes.position.needsUpdate = true;
     geo.computeVertexNormals();
+    // clothes that don't say which skin they cover (so it isn't hidden): stand 2.5 mm off the body,
+    // or the skin pokes through in patches
+    if (!def.del && ['top', 'bottom', 'outfit'].includes(def.kind)){
+      const nn = geo.attributes.normal.array;
+      for (let i = 0; i < n * 3; i++) out[i] += nn[i] * 0.0025;
+    }
     geo.computeBoundingSphere();
     // blinking moves the lashes and brows with the lids
     if (this.blink && (def.kind === 'lashes' || def.kind === 'brows')){
@@ -338,6 +348,40 @@ export class Human {
       geo.morphAttributes.position = [new THREE.BufferAttribute(m, 3)];
       geo.morphTargetsRelative = true;
       part.mesh.updateMorphTargets();
+    }
+  }
+  // Under a hat, hair is pressed down inside it (otherwise long or big hair swallows the hat): each hair
+  // vertex above the brim is kept inside the hat's inner surface in its direction from the head.
+  hairUnderHat(){
+    const hat = [...this.parts.values()].find((p) => p.mesh.visible && p.def.kind === 'hat');
+    if (!hat) return;
+    const hp = hat.geo.attributes.position.array, nh = hp.length / 3;
+    const ys = []; let mx = 0, mz = 0;
+    for (let i = 0; i < nh; i++){ ys.push(hp[i * 3 + 1]); mx += hp[i * 3]; mz += hp[i * 3 + 2]; }
+    ys.sort((a, b) => a - b);
+    const brim = ys[Math.floor(nh * 0.12)]; mx /= nh; mz /= nh;
+    const cx = mx, cy = brim - 0.03, cz = mz;
+    // the hat's inner surface: the nearest hat vertex in each of 24 x 10 directions
+    const BA = 24, BE = 10, near = new Float32Array(BA * BE).fill(Infinity);
+    const bin = (dx, dy, dz) => { const a = Math.floor((Math.atan2(dz, dx) / (Math.PI * 2) + 0.5) * BA) % BA, l = Math.hypot(dx, dy, dz) || 1, e = Math.min(BE - 1, Math.max(0, Math.floor((dy / l * 0.5 + 0.5) * BE))); return e * BA + a; };
+    for (let i = 0; i < nh; i++){
+      const dx = hp[i * 3] - cx, dy = hp[i * 3 + 1] - cy, dz = hp[i * 3 + 2] - cz;
+      if (hp[i * 3 + 1] < brim - 0.005) continue;
+      const b = bin(dx, dy, dz), d = Math.hypot(dx, dy, dz); if (d < near[b]) near[b] = d;
+    }
+    for (const part of this.parts.values()){
+      if (!part.mesh.visible || part.def.kind !== 'hair') continue;
+      const p = part.geo.attributes.position.array;
+      let moved = false;
+      for (let i = 0; i < p.length; i += 3){
+        const y = p[i + 1]; if (y < brim - 0.01) continue;
+        const dx = p[i] - cx, dy = y - cy, dz = p[i + 2] - cz, d = Math.hypot(dx, dy, dz);
+        const lim = near[bin(dx, dy, dz)] * 0.95; if (!(d > lim) || !isFinite(lim)) continue;
+        const k = Math.min(1, (y - (brim - 0.01)) / 0.025);   // fades in just above the brim
+        const f = 1 + (lim / d - 1) * k;
+        p[i] = cx + dx * f; p[i + 1] = cy + dy * f; p[i + 2] = cz + dz * f; moved = true;
+      }
+      if (moved){ part.geo.attributes.position.needsUpdate = true; part.geo.computeVertexNormals(); part.geo.computeBoundingSphere(); }
     }
   }
   // wear these parts (ids, or null); the body under clothes is hidden where they say
@@ -377,7 +421,7 @@ export class Human {
       if (holder[key]){ holder[key].visible = want && src.visible; holder[key].geometry = src.geometry; }
     };
     sync(this, 'bodyOutline', this.body);
-    for (const p of this.parts.values()) if (['hair', 'outfit', 'shoes', 'hat'].includes(p.def.kind)) sync(p, 'outline', p.mesh);
+    for (const p of this.parts.values()) if (['hair', 'outfit', 'shoes', 'hat', 'top', 'bottom'].includes(p.def.kind)) sync(p, 'outline', p.mesh);
     if (want){ const m = getMat(); if (m.userData.olw) m.userData.olw.value = width; }
   }
   // ---------- posing ----------

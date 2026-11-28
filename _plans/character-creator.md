@@ -199,3 +199,39 @@ heading was cut off).
   gets a line.
 - **Toon shading** was three hard bands of light for each light in the studio, which broke the face
   into blotchy patches: now two tones with a narrow soft edge.
+
+## Version 1.4: QR codes, spikes and mohawks, many more clothes
+
+- **QR codes.** Codes for well-edited characters were too long to type. The Saved tab now shows a QR
+  code of a link to the designer with the character's code in it (`…/character-creator/#c=CC2-…`):
+  point any phone or tablet's camera at it and the link opens the designer with exactly that person
+  (the page reads `#c=` at the start, then removes it from the address). 📷 Scan reads a QR code from
+  inside the designer (the browser's BarcodeDetector where there is one, as on Android; jsQR otherwise,
+  as on an iPhone, only fetched when you scan); 📤 Share link uses the system share sheet. The code
+  is still shown, to copy or type. Libraries in `lib/`: qrcode-generator (MIT, Kazuhiko Arase) and
+  jsQR (Apache 2.0, licence in `lib/jsQR.LICENSE`); both saved for offline use. Test: the QR code on
+  the Saved tab decodes back to the character's link, and opening that link starts the designer with
+  the same person.
+- **Spiky, Mohawk, Liberty spikes** (`js/prochair.js`). There are no CC0 spikes or mohawks, so they're
+  made here: cones rooted in the scalp (spread apart, leaning up and back, a little random), built in
+  the same form as MakeHuman's fitted parts (each vertex = a scalp vertex + an offset that stretches
+  with the head), so they follow every head shape and move with the head. Spiky styles wear the buzz
+  cut under them so the scalp between spikes looks like hair; a mohawk keeps its sides shaved. A
+  generated strand texture.
+- **Clothes from MakeHuman's CC0 community packs**: 5 tops (T-shirts, a polo shirt, a knit sweater),
+  7 bottoms (cargo, wool and patterned trousers, denim shorts, three skirts), 8 dresses (including a
+  robe and an evening gown), 8 suits, 5 hats (bucket hat, Santa hat, motorbike, dragon and army
+  helmets), 7 pairs of glasses, 10 pairs of shoes and boots. Only items CC0 both in the pack's index and
+  in their own file, and nothing revealing (no strapless, cut-out, camisole, halter or keyhole tops,
+  mini skirts or skin-tight suits) or political. **Mix and match**: a Whole outfit / Top and bottoms
+  choice; tops and bottoms each with a colour. A new **Glasses** choice.
+- **Layering**: under a hat, hair is pressed down inside the hat's inner surface (it used to swallow
+  the hat); a top draws over the bottoms' waistband and both over the skin (a small depth bias); clothes
+  that don't say which skin they cover stand 2.5 mm off the body (the knit sweater showed skin through).
+- **Codes and seeds are unchanged.** New controls (the outfit mode, top, bottoms, glasses) go at the
+  end of the controls list, new items at the end of their choices, new presets at the end. A random
+  person picks only from the clothes and hair there were in 1.0 (the dice on the Clothes and Hair tabs
+  use everything): the first try picked from the grown lists, which would have changed old seeds'
+  clothes, and the test caught it. Checked against a checkout of 1.3 with its own data (the same people
+  for 8 seeds), pinned in the test (Person 1234), and a code made by 1.0 still opens the same person.
+- Presets: Punk Pat (a pink mohawk) and Santa. The data is now about 36 MB.

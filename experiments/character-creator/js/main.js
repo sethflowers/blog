@@ -10,6 +10,7 @@ import { Character, loadCharacterData, SAVE_KEY } from './character.js';
 import { CATEGORIES, CONTROLS, CONTROL, get, set, defaults, clone, upgrade, randomize, fromSeed, fromCode, toCode, PRESETS, snap, MAX_SEED } from './spec.js';
 import { ScreenPanel, VRBoard } from './ui.js';
 import { VR } from './vr.js';
+import { linkFor, codeIn, canScan, scan } from './share.js';
 import { clamp } from './util.js';
 
 if (window.__loading) await window.__loading();
@@ -112,7 +113,7 @@ function balanceAncestry(moved){
 function controlRow(c){
   if (c.type === 'slider') return sliderRow(c);
   if (c.type === 'color') return { kind: 'colors', label: c.label, palette: c.palette, get: () => get(spec, c.key), set: (v) => { set(spec, c.key, v); if (c.key === 'hair.color' && spec.brows.color === lastHair){ spec.brows.color = v; } lastHair = spec.hair.color; changed(); } };
-  return { kind: 'choices', label: c.label, options: c.options, grid: c.grid, get: () => get(spec, c.key), set: (v) => { set(spec, c.key, v); changed(); } };
+  return { kind: 'choices', label: c.label, options: c.options, grid: c.grid, get: () => get(spec, c.key), set: (v) => { set(spec, c.key, v); changed(); if (CONTROLS.some((x) => x.only && x.cat === c.cat)) showCat(cat); } };
 }
 let lastHair = spec.hair.color;
 function rowsFor(id, vr = false){
@@ -126,12 +127,19 @@ function rowsFor(id, vr = false){
     return rows;
   }
   if (id === 'saved'){
-    rows.push({ kind: 'group', text: 'This character' });
-    rows.push({ kind: 'code', text: toCode(spec) });
-    rows.push({ kind: 'text', text: 'Type this code (or scan it into a note) on another device, or into another game, to get exactly this person.' + (spec.seed ? ` They started as Person ${spec.seed}.` : '') });
-    if (!vr) rows.push({ kind: 'buttons', items: [{ label: '📋 Copy code', go: copyCode }, { label: '💾 Save', go: saveCurrent }] });
-    else rows.push({ kind: 'buttons', items: [{ label: '💾 Save', go: saveCurrent }] });
-    if (!vr) rows.push({ kind: 'input', placeholder: 'Paste a code (CC2-…) or a number', button: 'Open', go: (v) => openCode(v) });
+    rows.push({ kind: 'group', text: 'Take them to another device' });
+    const code = toCode(spec);
+    rows.push({ kind: 'qr', text: linkFor(code) });
+    rows.push({ kind: 'text', text: 'Point another phone or tablet\'s camera at this QR code: it opens the designer with exactly this person.' + (spec.seed ? ` (They started as Person ${spec.seed}.)` : '') });
+    if (!vr){
+      const items = [];
+      if (canScan()) items.push({ label: '📷 Scan a code', go: scanCode });
+      if (navigator.share) items.push({ label: '📤 Share link', go: () => navigator.share({ title: spec.name || 'A character', url: linkFor(code) }).catch(() => {}) });
+      items.push({ label: '📋 Copy code', go: copyCode });
+      rows.push({ kind: 'buttons', items });
+    }
+    rows.push({ kind: 'code', text: code });
+    if (!vr) rows.push({ kind: 'input', placeholder: 'Or type a code (CC2-…) or a number', button: 'Open', go: (v) => openCode(v) });
     rows.push({ kind: 'group', text: `My characters (${save.characters.length})` });
     if (!save.characters.length) rows.push({ kind: 'text', text: 'Nobody saved yet. Press 💾 Save at the top to keep this person.' });
     rows.push({ kind: 'cards', items: save.characters.slice().sort((a, b) => b.updated - a.updated).map((c) => ({
@@ -144,8 +152,8 @@ function rowsFor(id, vr = false){
     rows.push({ kind: 'choices', label: 'Light', options: LIGHTS.map((l) => ({ value: l.id, label: l.label })), get: () => studio.lightId, set: (v) => { studio.setLight(v); save.light = v; autosave(); store(); } });
   }
   let group = null, mods = false;
-  for (const c of CONTROLS){
-    if (c.cat !== id) continue;
+  const list = CONTROLS.map((c, i) => [c, c.order ?? i]).filter(([c]) => c.cat === id).sort((a, b) => a[1] - b[1]).map(([c]) => c);
+  for (const c of list){
     if (c.only && !c.only(spec)) continue;
     if (c.group !== group){
       group = c.group;
@@ -198,8 +206,12 @@ function randomPerson(){
   replaceSpec(s);
   toast(`Person ${seed}`);
 }
+async function scanCode(){
+  const t = await scan();
+  if (t) openCode(t);
+}
 function openCode(v){
-  try { const s = fromCode(v); replaceSpec(s); toast(`Opened ${s.name || 'the character'}`); } catch (e) { toast(e.message, true); }
+  try { const s = fromCode(codeIn(v) || v); replaceSpec(s); toast(`Opened ${s.name || 'the character'}`); } catch (e) { toast(e.message, true); }
 }
 async function copyCode(){
   const code = toCode(spec);
@@ -467,12 +479,19 @@ if (save.light) studio.setLight(save.light);
 await character.set(clone(spec)); lastBuilt = spec; castShadows();
 frameFor('body'); studio.frame('body', character, true);
 refreshTitle(); layoutClasses();
+// opened from a QR code or a shared link (…/character-creator/#c=CC2-…): straight into the designer with that person
+const linked = codeIn(decodeURIComponent(location.hash || ''));
+if (linked && /^#c=/.test(location.hash)){
+  history.replaceState(null, '', location.pathname);
+  try { const s = fromCode(linked); spec = s; currentId = null; lastUndoSpec = JSON.stringify(spec); await character.set(clone(spec)); lastBuilt = spec; castShadows(); cat = 'saved'; startScreen(); toast(`Opened ${s.name || 'the character'} from the link`); }
+  catch (e) { toast(e.message, true); }
+}
 
 // ---------- for the headless test ----------
 window.__cc = {
   get mode(){ return mode; }, get spec(){ return spec; }, set spec(s){ spec = s; }, get cat(){ return cat; }, get save(){ return save; },
   get building(){ return building; }, get stats(){ return stats; },
-  studio, character, data, panel, board, vr, CONTROLS, CONTROL, PRESETS, toCode, fromCode, fromSeed, randomize,
+  studio, character, data, panel, board, vr, linkFor, codeIn, CONTROLS, CONTROL, PRESETS, toCode, fromCode, fromSeed, randomize,
   noRender: false, paused: false,
   startScreen, startVR, toTitle, showCat, undo, redo, randomPerson, openCode, saveCurrent, openSaved, removeSaved, replaceSpec, rebuild, changed, frameFor,
   setValue(key, v){ const c = CONTROL[key]; controlRow(c).set(v, true); },

@@ -358,7 +358,7 @@ def add_asset(kind, aid, mhclo, label, texsize=1024, gray=False, keep_color=True
             if not os.path.exists(src): src = os.path.join(c['folder'], os.path.basename(mat[key]))
             if os.path.exists(src):
                 has_alpha = alpha and Image.open(src).mode in ('RGBA', 'LA', 'P')
-                tex[out] = save_tex(src, f'{kind}-{aid}-{out}', 512 if out in ('ao',) else texsize, alpha=has_alpha, gray=gray and out == 'map', quality=80)
+                tex[out] = save_tex(src, f'{kind}-{aid}-{out}', 512 if out in ('ao',) or (out == 'normal' and aid not in CLOTHES) else texsize, alpha=has_alpha, gray=gray and out == 'map', quality=80)
     pre = f'a{len(assets)}'
     refs = np.array(c['refs'][:nv], np.uint16); w = np.array(c['weights'][:nv], np.float32); off = np.array(c['offsets'][:nv], np.float32)
     arrays.extend([(pre + 'refs', refs[rv]), (pre + 'w', w[rv]), (pre + 'off', off[rv]), (pre + 'uv', ruv), (pre + 'index', ridx.astype(np.uint16 if len(rv) < 65536 else np.uint32))])
@@ -403,6 +403,38 @@ for h, label in PACK_HAIR.items():
     f = os.path.join(PACKS, 'hair01_cc0', 'hair', h, h + '.mhclo')
     if os.path.exists(f): add_asset('hair', h, f, label, 1024, gray=True)
     else: print('   (hair pack not unpacked: skipping', h + ')')
+
+# Clothes, hats, glasses and shoes from MakeHuman's CC0 community packs (shirts01, pants01, dress01,
+# skirts01, suits01, hats01, hats02, glasses01, shoes01: each <pack>_cc0.zip unpacked into PACKS/<pack>_cc0).
+# Only items CC0 in both the pack's index and their own file, and nothing revealing (children use this):
+# no strapless, cut-out, camisole, halter or keyhole tops, mini skirts, skin-tight suits; no politics.
+# 'top' and 'bottom' are new kinds (for mixing and matching); full outfits, hats and shoes come after the
+# existing ones, so the choices' order (which character codes rely on) doesn't change.
+PACK_CLOTHES = [
+    ('top', 'elvs_crude_t-shirt_male', 'White T-shirt'), ('top', 'joepal_crude_t-shirt_female', 'Fitted T-shirt'),
+    ('top', 'namuhekam_male_polo_shirt', 'Polo shirt'), ('top', 'toigo_basic_tucked_t-shirt', 'Tucked T-shirt'), ('top', 'toigo_fisherman_sweater', 'Knit sweater'),
+    ('bottom', 'cortu_cargo_pants', 'Cargo trousers'), ('bottom', 'cortu_jeans_shorts', 'Denim shorts'), ('bottom', 'toigo_harem_pants', 'Patterned trousers'),
+    ('bottom', 'toigo_wool_pants', 'Grey trousers'), ('bottom', 'toigo_long_full_skirt', 'Long skirt'), ('bottom', 'toigo_skirt_with_lace_ruffle', 'Ruffle skirt'),
+    ('bottom', 'toigo_tiered_skirt', 'Tiered skirt'),
+    ('outfit', 'aethelraed_flapper_dress', 'Twenties dress'), ('outfit', 'mindfront_kimono', 'Robe'), ('outfit', 'toigo_camisole_dress_with_full_skirt', 'Sundress'),
+    ('outfit', 'toigo_dress_with_tiered_skirt', 'Tiered dress'), ('outfit', 'toigo_halter_dress_knee_length', 'Red dress'), ('outfit', 'toigo_halter_dress_with_fluted_skirt', 'Evening gown'),
+    ('outfit', 'toigo_keyhole_neck_dress', 'Patterned dress'), ('outfit', 'toigo_shift_dress', 'Shift dress'),
+    ('outfit', 'toigo_female_double-breasted_suit', 'Trouser suit'), ('outfit', 'toigo_female_suit', 'Skirt suit'), ('outfit', 'toigo_female_suit_2', 'Pink suit'),
+    ('outfit', 'toigo_male_double-breasted_suit', 'Double-breasted suit'), ('outfit', 'toigo_male_suit_3', 'Navy suit'), ('outfit', 'toigo_male_suit_tie_and_jacket', 'Grey suit'),
+    ('outfit', 'toigo_suit_with_dinner_jacket', 'Dinner jacket'), ('outfit', 'toigo_suit_with_jacket_and_bowtie', 'Suit and bow tie'),
+    ('hat', 'aethelraed_unraed_cloche_hat', 'Bucket hat'), ('hat', 'joepal_xmas_cap', 'Santa hat'), ('hat', 'culturalibre_motorcycle_helmet', 'Motorbike helmet'),
+    ('hat', 'culturalibre_warrior_helmet', 'Dragon helmet'), ('hat', 'mrgreaterthan_m1_helmet', 'Army helmet'),
+    ('glasses', 'culturalibre_doc_ock_glasses', 'Green goggles'), ('glasses', 'spamrakuen_sagerfrogs_glasses_01', 'Red frames'), ('glasses', 'spamrakuen_sagerfrogs_glasses_02', 'Thin frames'),
+    ('glasses', 'spamrakuen_sagerfrogs_glasses_03', 'Gold frames'), ('glasses', 'spamrakuen_sagerfrogs_glasses_04', 'Rimless'), ('glasses', 'spamrakuen_tbm_glasses_frames_01', 'Black frames'),
+    ('glasses', 'toigo_round_glasses_leopard', 'Round tinted'),
+    ('shoes', 'cortu_t-bar', 'T-bar shoes'), ('shoes', 'culturalibre_hero_boots_1', 'Red boots'), ('shoes', 'culturalibre_hero_boots_2', 'Blue boots'),
+    ('shoes', 'culturalibre_heroine_boots_1', 'Tall black boots'), ('shoes', 'culturalibre_male_boots', 'Brown boots'), ('shoes', 'toigo_ankle_boots_female', 'White ankle boots'),
+    ('shoes', 'toigo_ankle_boots_male', 'Brown ankle boots'), ('shoes', 'toigo_ballet_flats', 'Ballet flats'), ('shoes', 'toigo_flats', 'Leopard flats'), ('shoes', 'toigo_mj_cloth_shoes', 'Strap shoes'),
+]
+for kind, cid, label in PACK_CLOTHES:
+    f = glob.glob(os.path.join(PACKS, '*_cc0', '**', cid + '.mhclo'), recursive=True)
+    if f: add_asset(kind, cid, f[0], label, 1024)
+    else: print('   (pack not unpacked: skipping', cid + ')')
 
 pack(os.path.join(OUT, 'assets.bin'), arrays, {'assets': assets})
 

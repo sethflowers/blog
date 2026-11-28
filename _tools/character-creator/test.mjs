@@ -49,6 +49,8 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, r));
 const BASE = `http://127.0.0.1:${server.address().port}/experiments/character-creator/`;
+// Person 1234 as versions 1.0 to 1.3 made them (checked against a checkout of 1.3 with its own data)
+const PIN_1234 = 1568467227;
 
 let failures = 0;
 const T0 = Date.now();
@@ -126,6 +128,23 @@ check(worn.includes('long01') && worn.includes('female_casualsuit01') && !worn.s
 const vis = await ev(`[...__cc.character.human.parts.values()].filter((p) => p.mesh.visible).map((p) => p.def.id)`);
 check(!vis.includes('short02') && !vis.includes('shoes04'), 'what was taken off is hidden');
 
+// spikes and mohawks (made here), mixing and matching, glasses, hats over hair
+await ev(`__cc.setValue('hair.style', 'spiky')`); await settle();
+let w = await ev('[...__cc.character.human.worn]');
+check(w.includes('spiky') && w.includes('short04'), 'spiky hair (with a buzz cut under it)');
+await ev(`__cc.setValue('hair.style', 'mohawk')`); await settle();
+w = await ev('[...__cc.character.human.worn]');
+check(w.includes('mohawk') && !w.includes('short04') && !w.includes('spiky'), 'a mohawk, with shaved sides');
+await ev(`__cc.setValue('outfit.mode', 'mix'); __cc.setValue('outfit.top', 'namuhekam_male_polo_shirt'); __cc.setValue('outfit.bottom', 'toigo_long_full_skirt'); __cc.setValue('outfit.glasses', 'spamrakuen_tbm_glasses_frames_01')`); await settle();
+w = await ev('[...__cc.character.human.worn]');
+check(w.includes('namuhekam_male_polo_shirt') && w.includes('toigo_long_full_skirt') && w.includes('spamrakuen_tbm_glasses_frames_01') && !w.includes('female_casualsuit01'), 'mix and match a top and bottoms, and glasses');
+check(await ev(`!!document.querySelector('#side-body') && (__cc.showCat('clothes'), [...document.querySelectorAll('#side-body .lab b')].some((b) => b.textContent === 'Top'))`), 'the Clothes tab shows Top and Bottoms when mixing');
+await ev(`__cc.setValue('hair.style', 'long01'); __cc.setValue('outfit.hat', 'joepal_xmas_cap')`); await settle();
+const hat = await ev(`(() => { const H = __cc.character.human; const top = (id) => { const p = H.parts.get(id).geo.attributes.position.array; let m = -1e9; for (let i = 1; i < p.length; i += 3) m = Math.max(m, p[i]); return m; }; return { hair: top('long01'), hat: top('joepal_xmas_cap') }; })()`);
+check(hat.hair < hat.hat, `hair is pressed down under a hat (hair top ${hat.hair.toFixed(3)} < hat top ${hat.hat.toFixed(3)})`);
+await ev(`__cc.frameFor('head'); __cc.studio.frame('head', __cc.character, true)`); await shot('03b-hat-glasses');
+await ev(`__cc.setValue('outfit.hat', 'none'); __cc.setValue('outfit.mode', 'whole'); __cc.setValue('outfit.glasses', 'none')`); await settle();
+
 // the four styles and the cartoon dial
 for (const r of ['soft', 'toon', 'clay', 'real']){
   await ev(`__cc.setValue('style.render', '${r}')`); await settle();
@@ -148,9 +167,14 @@ check(same.seedOk, 'a seed number gives the same person every time');
 check(same.len < 40, `a tweaked random person has a short code (${same.len} characters)`);
 // seed numbers handed out before must keep giving the same person (adding hair styles, sliders or
 // presets must not change them): Person 1234 as version 1.1 made them
-const pin = await ev(`(() => { const s = JSON.stringify(__cc.fromSeed(1234)); let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; })()`);
-// (1.3 dropped the hidden genital and nipple sliders' values from it, which changed the fingerprint but not the person)
-check(pin === -1188832097, `Person 1234 is still the same person (${pin})`);
+const pin = await ev(`(() => { const S = __cc.fromSeed(1234); const s = JSON.stringify([S.macro, S.mods, S.expr, S.skin, S.hair, S.eyes, S.brows, S.lashes, S.outfit.outfit, S.outfit.shoes, S.outfit.hat, S.style]); let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; })()`);
+console.log('    (Person 1234 fingerprint ' + pin + ')');
+check(pin === PIN_1234, `Person 1234 is still the same person (${pin})`);
+// a code made by version 1.0 still opens the same person
+const old = await ev(`(() => { const s = __cc.fromCode('CC2-_QAQkoAX_xI0VoBjlv5ab8Or'), b = __cc.fromSeed(4242);
+  return { ok: s.name === 'Zoë' && s.hair.color === '#123456' && s.mods['nose-hump-decr|incr'] === 0.5 && JSON.stringify(s.macro) === JSON.stringify(b.macro) && s.outfit.outfit === b.outfit.outfit && s.outfit.mode === 'whole' }; })()`);
+check(old.ok, 'a code made by version 1.0 still opens the same person');
+check(await ev(`__cc.CONTROL['hair.style'].options.length`) >= 26, `more hair styles (${await ev(`__cc.CONTROL['hair.style'].options.length - 1`)})`);
 // nothing a child shouldn't see: no genital or nipple sliders shown, and no such shapes in the data
 const adult = await ev(`(() => { const shown = __cc.CONTROLS.filter((c) => !c.hidden && /^mods[.](bulge|nipple)|genit|penis|testic/i.test(c.key) || !c.hidden && /genital|nipple/i.test(c.label)).map((c) => c.key);
   const data = [...__cc.data.targets.keys()].filter((n) => /^mod[/](bulge|nipple)|genit|penis|testic/i.test(n)); return shown.concat(data); })()`);
@@ -158,6 +182,30 @@ check(adult.length === 0, 'no genital or nipple sliders, and no such shapes in t
 check(await ev(`__cc.CONTROL['hair.style'].options.length`) >= 24, `more hair styles (${await ev(`__cc.CONTROL['hair.style'].options.length - 1`)})`);
 const presetsOk = await ev(`__cc.PRESETS().every((p) => JSON.stringify(__cc.fromCode(__cc.toCode(p))) === JSON.stringify(p))`);
 check(presetsOk, 'every preset survives its code');
+
+// QR codes: the Saved tab shows one of a link with the code; it scans back to the same link; and
+// opening the link starts the designer with exactly that person
+{
+  await ev(`__cc.replaceSpec(__cc.fromSeed(31337)); __cc.spec.mods['nose-hump-decr|incr'] = 0.4; __cc.spec.name = 'QR Kid'; __cc.showCat('saved')`); await settle();
+  const q = await ev(`(async () => {
+    const img = document.querySelector('#side-body img.qr'); if (!img) return { shown: false };
+    await img.decode();
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    await import('/experiments/character-creator/lib/jsQR.js');
+    const r = self.jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    return { shown: true, text: r && r.data, want: __cc.linkFor(__cc.toCode(__cc.spec)), spec: JSON.stringify(__cc.spec) };
+  })()`);
+  check(q.shown && q.text === q.want, `the Saved tab's QR code scans back to the character's link (${q.text})`);
+  await shot('05b-qr');
+  const p2 = await ctx.newPage();
+  await p2.goto(q.want);
+  await p2.waitForFunction('window.__cc && window.__cc.mode === "screen"', null, { timeout: 180000 }).catch(() => {});
+  const got = await p2.evaluate('window.__cc ? JSON.stringify(__cc.spec) : null');
+  const a = JSON.parse(q.spec), b = got && JSON.parse(got); if (b){ delete a.presetOf; delete b.presetOf; }
+  check(b && JSON.stringify(a) === JSON.stringify(b) && !(await p2.evaluate('location.hash')), 'opening the QR code\'s link starts the designer with exactly that person');
+  await p2.close();
+}
 
 // saving, the gallery, opening, deleting
 await ev(`__cc.openCode('CC2-')`); await settle();

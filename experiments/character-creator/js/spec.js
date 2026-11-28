@@ -9,6 +9,7 @@
 // Character codes and seeds depend on the order of the controls, on randomize() and on the presets:
 // only ever add to the ends of those lists, never reorder or remove, or old codes change meaning.
 import { rng, clamp } from './util.js';
+import { UNDER } from './prochair.js';
 
 export const SPEC_VERSION = 2;
 
@@ -107,6 +108,21 @@ export function initControls(manifest, assets){
     const two = s.targets.length === 2;
     CONTROLS.push({ type: 'slider', key: 'mods.' + s.name, label: tidy(s.label), cat, group, min: two ? -1 : 0, max: 1, def: 0, part: 'shape', mod: true });
   }
+  // controls added after 1.0 go at the very end (character codes number the controls), with an
+  // 'order' that shows them in the right place in their tab
+  const after = (key, d) => FIXED.findIndex((c) => c.key === key) + d;
+  const kindOpts = (k) => byKind(k).map((a) => o(a.id, a.label));
+  const tops = kindOpts('top'), bottoms = kindOpts('bottom');
+  CONTROLS.push(
+    H('outfit.mode', 'Clothes', 'clothes', [o('whole', 'Whole outfit'), o('mix', 'Top and bottoms')], 'whole', { part: 'parts', order: after('outfit.outfit', -0.5) }),
+    H('outfit.top', 'Top', 'clothes', tops, tops.length ? tops[0].value : 'none', { part: 'parts', grid: true, order: after('outfit.outfit', 0.1), only: (s) => s.outfit.mode === 'mix' }),
+    C('outfit.topTint', 'Top colour', 'clothes', PALETTES.tint, 'none', { part: 'look', order: after('outfit.outfit', 0.2), only: (s) => s.outfit.mode === 'mix' }),
+    H('outfit.bottom', 'Bottoms', 'clothes', bottoms, bottoms.length ? bottoms[0].value : 'none', { part: 'parts', grid: true, order: after('outfit.outfit', 0.3), only: (s) => s.outfit.mode === 'mix' }),
+    C('outfit.bottomTint', 'Bottoms colour', 'clothes', PALETTES.tint, 'none', { part: 'look', order: after('outfit.outfit', 0.4), only: (s) => s.outfit.mode === 'mix' }),
+    H('outfit.glasses', 'Glasses', 'clothes', [o('none', 'None'), ...kindOpts('glasses')], 'none', { part: 'parts', grid: true, order: after('outfit.hatTint', 0.1) }),
+  );
+  // the whole outfit's own choices only when it's a whole outfit
+  for (const k of ['outfit.outfit', 'outfit.tint']){ const i = CONTROLS.findIndex((c) => c.key === k); CONTROLS[i] = { ...CONTROLS[i], only: (s) => s.outfit.mode !== 'mix' }; }
   CONTROL = Object.fromEntries(CONTROLS.map((c) => [c.key, c]));
   presetCache = null;
 }
@@ -153,7 +169,8 @@ export function shapeOf(spec){
 }
 export function partsOf(spec){
   const n = (v) => (v && v !== 'none' ? v : null);
-  return ['eyes', 'teeth', 'tongue', n(spec.brows.style), n(spec.lashes.style), n(spec.hair.style), n(spec.outfit.outfit), n(spec.outfit.shoes), n(spec.outfit.hat)].filter(Boolean);
+  const clothes = spec.outfit.mode === 'mix' ? [n(spec.outfit.top), n(spec.outfit.bottom)] : [n(spec.outfit.outfit)];
+  return ['eyes', 'teeth', 'tongue', n(spec.brows.style), n(spec.lashes.style), n(spec.hair.style), UNDER[spec.hair.style] || null, ...clothes, n(spec.outfit.glasses), n(spec.outfit.shoes), n(spec.outfit.hat)].filter(Boolean);
 }
 
 // ---------- old saves ----------
@@ -250,6 +267,10 @@ export function randomize(spec, cat, seed = 1 + Math.floor(Math.random() * MAX_S
   const normal = (sd) => { let t = 0; for (let i = 0; i < 4; i++) t += r(); return (t - 2) * sd * 1.7; };
   const want = (c) => !cat || c.cat === cat;
   const opts = (key) => CONTROL[key].options.map((x) => x.value).filter((v) => v !== 'none');
+  // a random person picks from the clothes there were in 1.0 (so old seed numbers keep their clothes);
+  // the Clothes tab's own dice picks from them all
+  const FIRST = { 'outfit.outfit': 12, 'outfit.shoes': 6, 'outfit.hat': 2 };
+  const pool = (key) => (cat === 'clothes' ? opts(key) : opts(key).slice(0, FIRST[key]));
   if (!cat || cat === 'body'){
     if (!cat){ s.seed = seed; delete s.presetOf; }
     const male = r() < 0.5;
@@ -276,15 +297,20 @@ export function randomize(spec, cat, seed = 1 + Math.floor(Math.random() * MAX_S
       case 'brows.style': s.brows.style = pick(opts('brows.style')); break;
       case 'lashes.style': s.lashes.style = pick(opts('lashes.style')); break;
       case 'eyes.color': s.eyes.color = dark || asian ? pick(['brown', 'brown', 'brownlight']) : pick(Object.keys(EYE_COLOURS)); break;
-      case 'outfit.outfit': s.outfit.outfit = pick(opts('outfit.outfit').filter((v) => (male ? !v.startsWith('female') : true))); break;
+      case 'outfit.outfit': s.outfit.outfit = pick(pool('outfit.outfit').filter((v) => (male ? !v.startsWith('female') : true))); break;
       case 'outfit.tint': s.outfit.tint = r() < 0.85 ? 'none' : pick(PALETTES.tint); break;
-      case 'outfit.shoes': s.outfit.shoes = pick(opts('outfit.shoes')); break;
+      case 'outfit.shoes': s.outfit.shoes = pick(pool('outfit.shoes')); break;
       case 'outfit.shoeTint': s.outfit.shoeTint = 'none'; break;
-      case 'outfit.hat': s.outfit.hat = r() < 0.85 ? 'none' : pick(opts('outfit.hat')); break;
+      case 'outfit.hat': s.outfit.hat = r() < 0.85 ? 'none' : pick(pool('outfit.hat')); break;
       case 'skin.texture': s.skin.texture = 'auto'; break;
       case 'skin.tone': s.skin.tone = 'auto'; break;
       case 'skin.shine': s.skin.shine = clamp(0.3 + normal(0.15), 0, 1); break;
       case 'expr.mouth-corner-puller': s.expr['mouth-corner-puller'] = r() < 0.6 ? r() * 0.5 : 0; break;
+      case 'outfit.mode': if (cat === 'clothes') s.outfit.mode = r() < 0.4 ? 'mix' : 'whole'; break;
+      case 'outfit.top': if (cat === 'clothes') s.outfit.top = pick(opts('outfit.top')); break;
+      case 'outfit.bottom': if (cat === 'clothes') s.outfit.bottom = pick(opts('outfit.bottom').filter((v) => male ? !/skirt/.test(v) : true)); break;
+      case 'outfit.topTint': case 'outfit.bottomTint': if (cat === 'clothes') set(s, c.key, r() < 0.7 ? 'none' : pick(PALETTES.tint)); break;
+      case 'outfit.glasses': if (cat === 'clothes') s.outfit.glasses = r() < 0.75 ? 'none' : pick(opts('outfit.glasses')); break;
       default: break;
     }
   }
@@ -326,6 +352,13 @@ export function PRESETS(){
     P('Animated Max', { 'style.cartoon': 0.6, 'style.render': 'soft', 'macro.gender': 1, 'macro.age': 12, 'hair.style': 'short02', 'hair.color': '#cfa86c', 'brows.color': '#a87b4b',
       'outfit.outfit': 'male_casualsuit04', 'outfit.tint': '#3f6fb5', 'outfit.shoes': 'shoes04', 'eyes.color': 'blue', 'expr.mouth-corner-puller': 0.7 }),
     P('Clay', { 'style.render': 'clay', 'hair.style': 'short01' }),
+    // (added in 1.4; presets only ever go on the end)
+    P('Punk Pat', { 'macro.gender': 0.2, 'macro.age': 22, 'macro.weight': 0.4, 'hair.style': 'mohawk', 'hair.color': '#e0479a', 'brows.color': '#24170f',
+      'outfit.mode': 'mix', 'outfit.top': 'elvs_crude_t-shirt_male', 'outfit.topTint': '#1c1c1e', 'outfit.bottom': 'cortu_cargo_pants', 'outfit.shoes': 'culturalibre_heroine_boots_1',
+      'outfit.glasses': 'toigo_round_glasses_leopard', 'eyes.color': 'grey', 'expr.mouth-corner-puller': 0.3 }),
+    P('Santa', { 'macro.gender': 1, 'macro.age': 68, 'macro.weight': 0.85, 'macro.caucasian': 1, 'macro.african': 0, 'macro.asian': 0, 'hair.style': 'short03', 'hair.color': '#d9d6d0',
+      'brows.color': '#d9d6d0', 'outfit.hat': 'joepal_xmas_cap', 'outfit.mode': 'mix', 'outfit.top': 'toigo_fisherman_sweater', 'outfit.bottom': 'toigo_wool_pants',
+      'outfit.shoes': 'culturalibre_male_boots', 'outfit.glasses': 'spamrakuen_sagerfrogs_glasses_03', 'expr.mouth-corner-puller': 0.7, 'eyes.color': 'blue' }),
   ];
   return presetCache;
 }

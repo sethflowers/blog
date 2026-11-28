@@ -15,7 +15,7 @@ var V = new URL(self.location.href).searchParams.get('v') || '0';
 var CACHE = 'character-creator-' + V;
 var BASE = '/experiments/character-creator/';
 var READY = BASE + '__offline-ready__';
-var SCRIPTS = ['lib/three.core.min.js', 'lib/three.module.min.js',
+var SCRIPTS = ['lib/three.core.min.js', 'lib/three.module.min.js', 'lib/qrcode.js', 'lib/jsQR.js', 'js/share.js', 'js/prochair.js',
   'js/character.js', 'js/looks.js', 'js/main.js', 'js/mh.js', 'js/spec.js', 'js/studio.js', 'js/ui.js', 'js/util.js', 'js/vr.js'];
 var STATIC = ['manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
