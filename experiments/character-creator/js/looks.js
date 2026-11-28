@@ -64,8 +64,12 @@ function pores(){
 let toonRamp = null;
 function ramp(){
   if (toonRamp) return toonRamp;
-  toonRamp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
-  toonRamp.minFilter = toonRamp.magFilter = THREE.NearestFilter; toonRamp.generateMipmaps = false; toonRamp.needsUpdate = true;
+  // two tones (shade and lit) with a narrow soft edge between them: three hard bands, one per light,
+  // broke the face into blotchy patches
+  const px = [150, 150, 150, 150, 150, 200, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255];
+  const d = new Uint8Array(px.length * 4); px.forEach((v, i) => d.set([v, v, v, 255], i * 4));
+  toonRamp = new THREE.DataTexture(d, px.length, 1, THREE.RGBAFormat);
+  toonRamp.minFilter = toonRamp.magFilter = THREE.LinearFilter; toonRamp.generateMipmaps = false; toonRamp.needsUpdate = true;
   return toonRamp;
 }
 // shader tweaks, combined: blur the colour texture (a mipmap bias, for the smoother animated and toon
@@ -90,8 +94,17 @@ const blurMap = (m, bias) => patch(m, { blur: bias });
 export function outlineMaterial(width){
   const m = new THREE.MeshBasicMaterial({ color: 0x15100e, side: THREE.BackSide });
   m.userData.olw = { value: width };
-  m.onBeforeCompile = (sh) => { sh.uniforms.olw = m.userData.olw; sh.vertexShader = 'uniform float olw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 owp = modelMatrix * vec4( transformed, 1.0 ); transformed += normalize( objectNormal ) * olw * distance( owp.xyz, cameraPosition ); }'); m.userData.sh = sh; };
-  m.customProgramCacheKey = () => 'outline';
+  // The shell is also pushed back along the line of sight (by 3% of its distance), which doesn't move
+  // its outline on screen but puts it behind the face: otherwise it poked through in every crease (the
+  // corners of the mouth, the nostrils, the eyelids, the ears) as black marks.
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.olw = m.userData.olw;
+    sh.vertexShader = 'uniform float olw;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 owp = modelMatrix * vec4( transformed, 1.0 ); transformed += normalize( objectNormal ) * olw * distance( owp.xyz, cameraPosition ); }')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.xyz += normalize( mvPosition.xyz ) * ( -mvPosition.z * 0.03 );\ngl_Position = projectionMatrix * mvPosition;');
+    m.userData.sh = sh;
+  };
+  m.customProgramCacheKey = () => 'outline2';
   m.userData.width = width;
   return m;
 }

@@ -149,7 +149,12 @@ check(same.len < 40, `a tweaked random person has a short code (${same.len} char
 // seed numbers handed out before must keep giving the same person (adding hair styles, sliders or
 // presets must not change them): Person 1234 as version 1.1 made them
 const pin = await ev(`(() => { const s = JSON.stringify(__cc.fromSeed(1234)); let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; })()`);
-check(pin === 1081896175, `Person 1234 is still the same person as in version 1.1 (${pin})`);
+// (1.3 dropped the hidden genital and nipple sliders' values from it, which changed the fingerprint but not the person)
+check(pin === -1188832097, `Person 1234 is still the same person (${pin})`);
+// nothing a child shouldn't see: no genital or nipple sliders shown, and no such shapes in the data
+const adult = await ev(`(() => { const shown = __cc.CONTROLS.filter((c) => !c.hidden && /^mods[.](bulge|nipple)|genit|penis|testic/i.test(c.key) || !c.hidden && /genital|nipple/i.test(c.label)).map((c) => c.key);
+  const data = [...__cc.data.targets.keys()].filter((n) => /^mod[/](bulge|nipple)|genit|penis|testic/i.test(n)); return shown.concat(data); })()`);
+check(adult.length === 0, 'no genital or nipple sliders, and no such shapes in the data' + (adult.length ? ': ' + adult.join(', ') : ''));
 check(await ev(`__cc.CONTROL['hair.style'].options.length`) >= 24, `more hair styles (${await ev(`__cc.CONTROL['hair.style'].options.length - 1`)})`);
 const presetsOk = await ev(`__cc.PRESETS().every((p) => JSON.stringify(__cc.fromCode(__cc.toCode(p))) === JSON.stringify(p))`);
 check(presetsOk, 'every preset survives its code');

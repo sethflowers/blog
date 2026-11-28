@@ -213,6 +213,12 @@ for fn in ['modeling_sliders.json', 'measurement_sliders.json']:
                 mod = s['mod']
                 if mod in ('breast/BreastSize', 'breast/BreastFirmness'): continue
                 grp, base, files, ends = slider_files(mod)
+                # (a designer children use: no genital or nipple shapes; the slider keeps its place in the
+                # list, which character codes rely on, but is hidden and its targets aren't shipped)
+                if re.match(r'^(bulge|nipple-size|nipple-point)', base):
+                    plain = base; name = f'{plain}-{ends[0]}|{ends[1]}'; seen_names.add(name)
+                    sliders.append({'name': name, 'group': grp_label, 'tab': tab, 'targets': [], 'label': '', 'hidden': True})
+                    continue
                 side = re.match(r'^(l|r)-', base)
                 if side and side.group(1) == 'r': continue   # merged into the left one
                 plain = re.sub(r'^l-', '', base)
