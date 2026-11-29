@@ -32,6 +32,7 @@ export class Character {
     this.human = new Human(data);
     this.looks = new Looks();
     this.root = this.human.root;
+    this.root.visible = false;   // (until the first build: its skeleton isn't attached before then)
     this.bones = this.human.boneByName;
     this.spec = null;
     this.t = Math.random() * 100;
@@ -44,13 +45,14 @@ export class Character {
     const shape = shapeOf(spec), parts = partsOf(spec);
     const shapeKey = JSON.stringify(shape), partsKey = parts.join(',');
     let changed = false;
-    if (!prev || partsKey !== this.partsKey){ this.human.setParts(parts); this.partsKey = partsKey; changed = true; }
+    if (!prev || partsKey !== this.partsKey){ await this.human.setParts(parts); this.partsKey = partsKey; changed = true; }
     if (!prev || shapeKey !== this.shapeKey){ this.human.setShape(shape); this.shapeKey = shapeKey; changed = true; }
     this.human.headScale = shape.headScale;
     this.spec = spec;
-    const lookKey = JSON.stringify([spec.style, spec.skin, spec.eyes, spec.brows.color, spec.hair.color, spec.outfit, partsKey, spec.macro.gender, spec.macro.age, spec.macro.african, spec.macro.asian, spec.macro.caucasian]);
+    const lookKey = JSON.stringify([spec.style, spec.skin, spec.eyes, spec.brows.color, spec.hair.color, spec.beard && spec.beard.color, spec.outfit, partsKey, spec.macro.gender, spec.macro.age, spec.macro.african, spec.macro.asian, spec.macro.caucasian]);
     if (changed || lookKey !== this.lookKey){ await this.looks.apply(this.human, spec, this.data.manifest); this.lookKey = lookKey; }
     this.human.relax();
+    this.root.visible = true;
     return this;
   }
   // how tall they stand (metres, to the top of the head)
@@ -61,6 +63,7 @@ export class Character {
   }
   headPosition(target = new THREE.Vector3()){ return this.bones.head.getWorldPosition(target); }
   update(dt){
+    if (!this.spec) return;   // (still being made)
     this.t += dt;
     // glance: towards the look target, with little saccades
     let lx = 0, ly = 0;

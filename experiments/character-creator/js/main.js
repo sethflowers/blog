@@ -146,6 +146,8 @@ function rowsFor(id, vr = false){
       label: c.name || 'No name', img: c.thumb, on: c.id === currentId, go: () => openSaved(c),
       actions: vr ? null : [{ label: 'Copy', go: () => duplicate(c) }, { label: 'Delete', danger: true, go: () => removeSaved(c) }],
     })) });
+    rows.push({ kind: 'group', text: 'Credits' });
+    rows.push({ kind: 'text', text: credits() });
     return rows;
   }
   if (id === 'style'){
@@ -169,6 +171,22 @@ function rowsFor(id, vr = false){
     rows.push(controlRow(c));
   }
   return rows;
+}
+
+// who made what (CC-BY assets must credit their authors)
+let creditText = null;
+function credits(){
+  if (creditText) return creditText;
+  const by = new Map();
+  for (const a of data.parts) if (a.credit && a.credit.author){
+    const k = a.credit.author + ' (' + a.credit.licence + ')';
+    if (!by.has(k)) by.set(k, { origs: new Set(), n: 0, cc0: a.credit.licence === 'CC0' });
+    const e = by.get(k); e.n++; if (a.credit.original) e.origs.add(a.credit.original);
+  }
+  const list = [...by.entries()].sort((a, b) => a[1].cc0 - b[1].cc0).map(([k, e]) => k + (e.origs.size ? ', from originals by ' + [...e.origs].join(', ') : ''));
+  creditText = 'The people, skins, most hair and clothes: MakeHuman (makehumancommunity.org), CC0. Hair, beards and clothes from the MakeHuman community by ' + list.join('; ') + '. '
+    + 'CC-BY items are used under Creative Commons Attribution. Spiked styles made here. QR codes: qrcode-generator by Kazuhiko Arase (MIT); scanning: jsQR (Apache 2.0); 3D: three.js (MIT).';
+  return creditText;
 }
 
 // ---------- the screen's panel and tabs ----------

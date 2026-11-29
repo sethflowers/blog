@@ -120,6 +120,9 @@ export function initControls(manifest, assets){
     H('outfit.bottom', 'Bottoms', 'clothes', bottoms, bottoms.length ? bottoms[0].value : 'none', { part: 'parts', grid: true, order: after('outfit.outfit', 0.3), only: (s) => s.outfit.mode === 'mix' }),
     C('outfit.bottomTint', 'Bottoms colour', 'clothes', PALETTES.tint, 'none', { part: 'look', order: after('outfit.outfit', 0.4), only: (s) => s.outfit.mode === 'mix' }),
     H('outfit.glasses', 'Glasses', 'clothes', [o('none', 'None'), ...kindOpts('glasses')], 'none', { part: 'parts', grid: true, order: after('outfit.hatTint', 0.1) }),
+    // (1.5)
+    H('beard.style', 'Facial hair', 'hair', [o('none', 'None'), ...kindOpts('beard')], 'none', { part: 'parts', grid: true, order: after('hair.color', 0.1), group: 'Facial hair' }),
+    C('beard.color', 'Facial hair colour', 'hair', ['auto', ...PALETTES.hair], 'auto', { part: 'look', order: after('hair.color', 0.2), group: 'Facial hair', only: (s) => s.beard.style !== 'none' }),
   );
   // the whole outfit's own choices only when it's a whole outfit
   for (const k of ['outfit.outfit', 'outfit.tint']){ const i = CONTROLS.findIndex((c) => c.key === k); CONTROLS[i] = { ...CONTROLS[i], only: (s) => s.outfit.mode !== 'mix' }; }
@@ -170,7 +173,7 @@ export function shapeOf(spec){
 export function partsOf(spec){
   const n = (v) => (v && v !== 'none' ? v : null);
   const clothes = spec.outfit.mode === 'mix' ? [n(spec.outfit.top), n(spec.outfit.bottom)] : [n(spec.outfit.outfit)];
-  return ['eyes', 'teeth', 'tongue', n(spec.brows.style), n(spec.lashes.style), n(spec.hair.style), UNDER[spec.hair.style] || null, ...clothes, n(spec.outfit.glasses), n(spec.outfit.shoes), n(spec.outfit.hat)].filter(Boolean);
+  return ['eyes', 'teeth', 'tongue', n(spec.brows.style), n(spec.lashes.style), n(spec.hair.style), UNDER[spec.hair.style] || null, n(spec.beard && spec.beard.style), ...clothes, n(spec.outfit.glasses), n(spec.outfit.shoes), n(spec.outfit.hat)].filter(Boolean);
 }
 
 // ---------- old saves ----------
@@ -310,6 +313,8 @@ export function randomize(spec, cat, seed = 1 + Math.floor(Math.random() * MAX_S
       case 'outfit.top': if (cat === 'clothes') s.outfit.top = pick(opts('outfit.top')); break;
       case 'outfit.bottom': if (cat === 'clothes') s.outfit.bottom = pick(opts('outfit.bottom').filter((v) => male ? !/skirt/.test(v) : true)); break;
       case 'outfit.topTint': case 'outfit.bottomTint': if (cat === 'clothes') set(s, c.key, r() < 0.7 ? 'none' : pick(PALETTES.tint)); break;
+      case 'beard.style': if (cat === 'hair') s.beard.style = male && r() < 0.55 ? pick(opts('beard.style')) : 'none'; break;
+      case 'beard.color': if (cat === 'hair') s.beard.color = 'auto'; break;
       case 'outfit.glasses': if (cat === 'clothes') s.outfit.glasses = r() < 0.75 ? 'none' : pick(opts('outfit.glasses')); break;
       default: break;
     }

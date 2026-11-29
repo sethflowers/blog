@@ -2208,5 +2208,4849 @@
    "tex": "eye-lightblue.webp"
   }
  ],
+ "assets": [
+  {
+   "kind": "eyes",
+   "id": "eyes",
+   "label": "Eyes",
+   "file": "parts/eyes-eyes.bin",
+   "vertices": 1076,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.16482000000000002
+    ],
+    "z": [
+     962,
+     5320,
+     0.22795
+    ],
+    "y": [
+     791,
+     881,
+     0.27213
+    ]
+   },
+   "tex": {
+    "map": "eyes-eyes-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "teeth",
+   "id": "teeth",
+   "label": "Teeth",
+   "file": "parts/teeth-teeth.bin",
+   "vertices": 4712,
+   "scale": {
+    "x": [
+     15077,
+     15111,
+     0.05002
+    ],
+    "z": [
+     15061,
+     15068,
+     0.04465
+    ],
+    "y": [
+     14993,
+     15061,
+     0.03132
+    ]
+   },
+   "tex": {
+    "map": "teeth-teeth-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.8,
+   "gray": 0
+  },
+  {
+   "kind": "tongue",
+   "id": "tongue",
+   "label": "Tongue",
+   "file": "parts/tongue-tongue.bin",
+   "vertices": 264,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "tongue-tongue-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow001",
+   "label": "Brows 1",
+   "file": "parts/brows-eyebrow001.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow001-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1565
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow002",
+   "label": "Brows 2",
+   "file": "parts/brows-eyebrow002.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow002-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1586
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow003",
+   "label": "Brows 3",
+   "file": "parts/brows-eyebrow003.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow003-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1631
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow004",
+   "label": "Brows 4",
+   "file": "parts/brows-eyebrow004.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow004-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1941
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow005",
+   "label": "Brows 5",
+   "file": "parts/brows-eyebrow005.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow005-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1942
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow006",
+   "label": "Brows 6",
+   "file": "parts/brows-eyebrow006.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow006-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.0008
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow007",
+   "label": "Brows 7",
+   "file": "parts/brows-eyebrow007.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow007-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.0008
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow008",
+   "label": "Brows 8",
+   "file": "parts/brows-eyebrow008.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow008-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1423
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow009",
+   "label": "Brows 9",
+   "file": "parts/brows-eyebrow009.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow009-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.3504
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow010",
+   "label": "Brows 10",
+   "file": "parts/brows-eyebrow010.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow010-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1314
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow011",
+   "label": "Brows 11",
+   "file": "parts/brows-eyebrow011.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow011-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.0008
+  },
+  {
+   "kind": "brows",
+   "id": "eyebrow012",
+   "label": "Brows 12",
+   "file": "parts/brows-eyebrow012.bin",
+   "vertices": 126,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1416
+    ],
+    "z": [
+     962,
+     5320,
+     0.19231
+    ],
+    "y": [
+     791,
+     881,
+     0.23073000000000002
+    ]
+   },
+   "tex": {
+    "map": "brows-eyebrow012-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1428
+  },
+  {
+   "kind": "lashes",
+   "id": "eyelashes01",
+   "label": "Lashes 1",
+   "file": "parts/lashes-eyelashes01.bin",
+   "vertices": 250,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "lashes-eyelashes01-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.6109
+  },
+  {
+   "kind": "lashes",
+   "id": "eyelashes02",
+   "label": "Lashes 2",
+   "file": "parts/lashes-eyelashes02.bin",
+   "vertices": 250,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "lashes-eyelashes02-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1689
+  },
+  {
+   "kind": "lashes",
+   "id": "eyelashes03",
+   "label": "Lashes 3",
+   "file": "parts/lashes-eyelashes03.bin",
+   "vertices": 250,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "lashes-eyelashes03-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.1689
+  },
+  {
+   "kind": "lashes",
+   "id": "eyelashes04",
+   "label": "Lashes 4",
+   "file": "parts/lashes-eyelashes04.bin",
+   "vertices": 254,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "lashes-eyelashes04-map.webp"
+   },
+   "del": false,
+   "zDepth": 5,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.0008
+  },
+  {
+   "kind": "hair",
+   "id": "short01",
+   "label": "Short",
+   "file": "parts/hair-short01.bin",
+   "vertices": 3177,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.16682
+    ],
+    "z": [
+     962,
+     5320,
+     0.23542000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.28351000000000004
+    ]
+   },
+   "tex": {
+    "map": "hair-short01-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.96,
+   "gray": 0.2665
+  },
+  {
+   "kind": "hair",
+   "id": "short02",
+   "label": "Short messy",
+   "file": "parts/hair-short02.bin",
+   "vertices": 2061,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "hair-short02-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.96,
+   "gray": 0.3927
+  },
+  {
+   "kind": "hair",
+   "id": "short03",
+   "label": "Crop",
+   "file": "parts/hair-short03.bin",
+   "vertices": 1071,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "hair-short03-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.96,
+   "gray": 0.2391
+  },
+  {
+   "kind": "hair",
+   "id": "short04",
+   "label": "Buzz",
+   "file": "parts/hair-short04.bin",
+   "vertices": 991,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "hair-short04-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.96,
+   "gray": 0.2994
+  },
+  {
+   "kind": "hair",
+   "id": "bob01",
+   "label": "Bob",
+   "file": "parts/hair-bob01.bin",
+   "vertices": 5961,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "hair-bob01-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.96,
+   "gray": 0.2061
+  },
+  {
+   "kind": "hair",
+   "id": "bob02",
+   "label": "Long bob",
+   "file": "parts/hair-bob02.bin",
+   "vertices": 1759,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "hair-bob02-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.96,
+   "gray": 0.3693
+  },
+  {
+   "kind": "hair",
+   "id": "long01",
+   "label": "Long",
+   "file": "parts/hair-long01.bin",
+   "vertices": 3314,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "hair-long01-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.96,
+   "gray": 0.1795
+  },
+  {
+   "kind": "hair",
+   "id": "ponytail01",
+   "label": "Ponytail",
+   "file": "parts/hair-ponytail01.bin",
+   "vertices": 4049,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "hair-ponytail01-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.96,
+   "gray": 0.2608
+  },
+  {
+   "kind": "hair",
+   "id": "braid01",
+   "label": "Braid",
+   "file": "parts/hair-braid01.bin",
+   "vertices": 4771,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "hair-braid01-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.96,
+   "gray": 0.1074
+  },
+  {
+   "kind": "hair",
+   "id": "afro01",
+   "label": "Afro",
+   "file": "parts/hair-afro01.bin",
+   "vertices": 2276,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.17412000000000002
+    ],
+    "z": [
+     962,
+     5320,
+     0.22613
+    ],
+    "y": [
+     791,
+     881,
+     0.27409
+    ]
+   },
+   "tex": {
+    "map": "hair-afro01-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0.0865
+  },
+  {
+   "kind": "outfit",
+   "id": "male_casualsuit01",
+   "label": "Denim shirt, jeans",
+   "file": "parts/outfit-male_casualsuit01.bin",
+   "vertices": 8984,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-male_casualsuit01-map.webp",
+    "normal": "outfit-male_casualsuit01-normal.webp",
+    "ao": "outfit-male_casualsuit01-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.2,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "male_casualsuit02",
+   "label": "Logo top, jeans",
+   "file": "parts/outfit-male_casualsuit02.bin",
+   "vertices": 2349,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-male_casualsuit02-map.webp",
+    "normal": "outfit-male_casualsuit02-normal.webp",
+    "ao": "outfit-male_casualsuit02-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "male_casualsuit03",
+   "label": "Striped shirt, jeans",
+   "file": "parts/outfit-male_casualsuit03.bin",
+   "vertices": 2796,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-male_casualsuit03-map.webp",
+    "normal": "outfit-male_casualsuit03-normal.webp",
+    "ao": "outfit-male_casualsuit03-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "male_casualsuit04",
+   "label": "Logo tee, jeans",
+   "file": "parts/outfit-male_casualsuit04.bin",
+   "vertices": 1887,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-male_casualsuit04-map.webp",
+    "normal": "outfit-male_casualsuit04-normal.webp",
+    "ao": "outfit-male_casualsuit04-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "male_casualsuit05",
+   "label": "Jacket, jeans",
+   "file": "parts/outfit-male_casualsuit05.bin",
+   "vertices": 3871,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-male_casualsuit05-map.webp",
+    "normal": "outfit-male_casualsuit05-normal.webp",
+    "ao": "outfit-male_casualsuit05-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "male_casualsuit06",
+   "label": "White tee, jeans",
+   "file": "parts/outfit-male_casualsuit06.bin",
+   "vertices": 4035,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-male_casualsuit06-map.webp",
+    "normal": "outfit-male_casualsuit06-normal.webp",
+    "ao": "outfit-male_casualsuit06-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "male_elegantsuit01",
+   "label": "Suit and tie",
+   "file": "parts/outfit-male_elegantsuit01.bin",
+   "vertices": 8522,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-male_elegantsuit01-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "male_worksuit01",
+   "label": "Overalls",
+   "file": "parts/outfit-male_worksuit01.bin",
+   "vertices": 4166,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.13983
+    ],
+    "z": [
+     962,
+     5320,
+     0.19038
+    ],
+    "y": [
+     791,
+     881,
+     0.23149000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-male_worksuit01-map.webp",
+    "normal": "outfit-male_worksuit01-normal.webp",
+    "ao": "outfit-male_worksuit01-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "female_casualsuit01",
+   "label": "T-shirt, jeans",
+   "file": "parts/outfit-female_casualsuit01.bin",
+   "vertices": 2406,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "outfit-female_casualsuit01-map.webp",
+    "normal": "outfit-female_casualsuit01-normal.webp",
+    "ao": "outfit-female_casualsuit01-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "female_casualsuit02",
+   "label": "T-shirt, shorts",
+   "file": "parts/outfit-female_casualsuit02.bin",
+   "vertices": 3204,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "outfit-female_casualsuit02-map.webp",
+    "normal": "outfit-female_casualsuit02-normal.webp",
+    "ao": "outfit-female_casualsuit02-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "female_elegantsuit01",
+   "label": "Blouse, skirt",
+   "file": "parts/outfit-female_elegantsuit01.bin",
+   "vertices": 2446,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "outfit-female_elegantsuit01-map.webp",
+    "normal": "outfit-female_elegantsuit01-normal.webp",
+    "ao": "outfit-female_elegantsuit01-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "female_sportsuit01",
+   "label": "Crop top, leggings",
+   "file": "parts/outfit-female_sportsuit01.bin",
+   "vertices": 1986,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "outfit-female_sportsuit01-map.webp",
+    "normal": "outfit-female_sportsuit01-normal.webp",
+    "ao": "outfit-female_sportsuit01-ao.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "shoes01",
+   "label": "Brown shoes",
+   "file": "parts/shoes-shoes01.bin",
+   "vertices": 1904,
+   "scale": {
+    "x": [
+     12839,
+     12860,
+     0.07045
+    ],
+    "z": [
+     11609,
+     12442,
+     0.2539
+    ],
+    "y": [
+     12828,
+     12888,
+     0.058750000000000004
+    ]
+   },
+   "tex": {
+    "map": "shoes-shoes01-map.webp",
+    "normal": "shoes-shoes01-normal.webp"
+   },
+   "del": true,
+   "zDepth": 5,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.4,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "shoes02",
+   "label": "Grey shoes",
+   "file": "parts/shoes-shoes02.bin",
+   "vertices": 1744,
+   "scale": {
+    "x": [
+     12839,
+     12860,
+     0.07045
+    ],
+    "z": [
+     11609,
+     12442,
+     0.2539
+    ],
+    "y": [
+     12828,
+     12888,
+     0.058750000000000004
+    ]
+   },
+   "tex": {
+    "map": "shoes-shoes02-map.webp"
+   },
+   "del": true,
+   "zDepth": 5,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.8,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "shoes03",
+   "label": "Boots",
+   "file": "parts/shoes-shoes03.bin",
+   "vertices": 2542,
+   "scale": {
+    "x": [
+     12839,
+     12860,
+     0.07045
+    ],
+    "z": [
+     11609,
+     12442,
+     0.2539
+    ],
+    "y": [
+     12828,
+     12888,
+     0.058750000000000004
+    ]
+   },
+   "tex": {
+    "map": "shoes-shoes03-map.webp"
+   },
+   "del": true,
+   "zDepth": 5,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.8,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "shoes04",
+   "label": "Black shoes",
+   "file": "parts/shoes-shoes04.bin",
+   "vertices": 1904,
+   "scale": {
+    "x": [
+     12839,
+     12860,
+     0.07045
+    ],
+    "z": [
+     11609,
+     12442,
+     0.2539
+    ],
+    "y": [
+     12828,
+     12888,
+     0.058750000000000004
+    ]
+   },
+   "tex": {
+    "map": "shoes-shoes04-map.webp",
+    "normal": "shoes-shoes04-normal.webp"
+   },
+   "del": true,
+   "zDepth": 5,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.4,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "shoes05",
+   "label": "White trainers",
+   "file": "parts/shoes-shoes05.bin",
+   "vertices": 1744,
+   "scale": {
+    "x": [
+     12839,
+     12860,
+     0.07045
+    ],
+    "z": [
+     11609,
+     12442,
+     0.2539
+    ],
+    "y": [
+     12828,
+     12888,
+     0.058750000000000004
+    ]
+   },
+   "tex": {
+    "map": "shoes-shoes05-map.webp"
+   },
+   "del": true,
+   "zDepth": 5,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.8,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "shoes06",
+   "label": "Blue trainers",
+   "file": "parts/shoes-shoes06.bin",
+   "vertices": 1744,
+   "scale": {
+    "x": [
+     12839,
+     12860,
+     0.07045
+    ],
+    "z": [
+     11609,
+     12442,
+     0.2539
+    ],
+    "y": [
+     12828,
+     12888,
+     0.058750000000000004
+    ]
+   },
+   "tex": {
+    "map": "shoes-shoes06-map.webp"
+   },
+   "del": true,
+   "zDepth": 5,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.8,
+   "gray": 0
+  },
+  {
+   "kind": "hat",
+   "id": "fedora01",
+   "label": "Fedora",
+   "file": "parts/hat-fedora01.bin",
+   "vertices": 702,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "hat-fedora01-map.webp",
+    "normal": "hat-fedora01-normal.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.4,
+   "gray": 0
+  },
+  {
+   "kind": "hat",
+   "id": "fedora_cocked",
+   "label": "Tilted fedora",
+   "file": "parts/hat-fedora_cocked.bin",
+   "vertices": 702,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "hat-fedora_cocked-map.webp",
+    "normal": "hat-fedora_cocked-normal.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.4,
+   "gray": 0
+  },
+  {
+   "kind": "hair",
+   "id": "cortu_shaggy_green_hair",
+   "label": "Shaggy",
+   "file": "parts/hair-cortu_shaggy_green_hair.bin",
+   "vertices": 968,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-cortu_shaggy_green_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Cortu",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.96,
+   "gray": 0.2056
+  },
+  {
+   "kind": "hair",
+   "id": "cortu_short_messy_hair",
+   "label": "Messy",
+   "file": "parts/hair-cortu_short_messy_hair.bin",
+   "vertices": 832,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-cortu_short_messy_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Cortu",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.96,
+   "gray": 0.4354
+  },
+  {
+   "kind": "hair",
+   "id": "cortu_straight_bangs",
+   "label": "Straight, fringe",
+   "file": "parts/hair-cortu_straight_bangs.bin",
+   "vertices": 848,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-cortu_straight_bangs-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Cortu",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.96,
+   "gray": 0.2649
+  },
+  {
+   "kind": "hair",
+   "id": "cortu_strawberry_cloud_hair",
+   "label": "Curly",
+   "file": "parts/hair-cortu_strawberry_cloud_hair.bin",
+   "vertices": 480,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-cortu_strawberry_cloud_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Cortu",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.96,
+   "gray": 0.4499
+  },
+  {
+   "kind": "hair",
+   "id": "culturalibre_hair_05",
+   "label": "Swept",
+   "file": "parts/hair-culturalibre_hair_05.bin",
+   "vertices": 4713,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "hair-culturalibre_hair_05-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": {
+    "author": "Culturalibre",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 1.0,
+   "gray": 0.8308
+  },
+  {
+   "kind": "hair",
+   "id": "culturalibre_hair_06",
+   "label": "Choppy",
+   "file": "parts/hair-culturalibre_hair_06.bin",
+   "vertices": 12256,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-culturalibre_hair_06-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": {
+    "author": "Culturalibre",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 1.0,
+   "gray": 0.4919
+  },
+  {
+   "kind": "hair",
+   "id": "faydaen_hair_1",
+   "label": "Tousled",
+   "file": "parts/hair-faydaen_hair_1.bin",
+   "vertices": 647,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.29301
+    ],
+    "y": [
+     1524,
+     4370,
+     0.5724
+    ],
+    "z": [
+     1892,
+     3946,
+     0.18311
+    ]
+   },
+   "tex": {
+    "map": "hair-faydaen_hair_1-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": {
+    "author": "Faydaen",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.1414,
+   "gray": 0.2715
+  },
+  {
+   "kind": "hair",
+   "id": "toigo_blunt_bob",
+   "label": "Blunt bob",
+   "file": "parts/hair-toigo_blunt_bob.bin",
+   "vertices": 1837,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-toigo_blunt_bob-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Toigo",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.01961,
+   "gray": 0.3307
+  },
+  {
+   "kind": "hair",
+   "id": "toigo_blunt_bob_with_bangs",
+   "label": "Blunt bob, fringe",
+   "file": "parts/hair-toigo_blunt_bob_with_bangs.bin",
+   "vertices": 3113,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-toigo_blunt_bob_with_bangs-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Toigo",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.01961,
+   "gray": 0.2853
+  },
+  {
+   "kind": "hair",
+   "id": "toigo_curled_under_bob",
+   "label": "Curled bob",
+   "file": "parts/hair-toigo_curled_under_bob.bin",
+   "vertices": 1517,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-toigo_curled_under_bob-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Toigo",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.01961,
+   "gray": 0.2899
+  },
+  {
+   "kind": "hair",
+   "id": "toigo_curled_under_bob_with_bangs",
+   "label": "Curled bob, fringe",
+   "file": "parts/hair-toigo_curled_under_bob_with_bangs.bin",
+   "vertices": 2806,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-toigo_curled_under_bob_with_bangs-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Toigo",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.01961,
+   "gray": 0.2932
+  },
+  {
+   "kind": "hair",
+   "id": "toigo_inverted_bob",
+   "label": "Inverted bob",
+   "file": "parts/hair-toigo_inverted_bob.bin",
+   "vertices": 1836,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-toigo_inverted_bob-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Toigo",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.01961,
+   "gray": 0.5972
+  },
+  {
+   "kind": "hair",
+   "id": "toigo_inverted_bob_with_bangs",
+   "label": "Inverted bob, fringe",
+   "file": "parts/hair-toigo_inverted_bob_with_bangs.bin",
+   "vertices": 3031,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-toigo_inverted_bob_with_bangs-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Toigo",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.01961,
+   "gray": 0.5173
+  },
+  {
+   "kind": "top",
+   "id": "elvs_crude_t-shirt_male",
+   "label": "White T-shirt",
+   "file": "parts/top-elvs_crude_t-shirt_male.bin",
+   "vertices": 1150,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "top-elvs_crude_t-shirt_male-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "top",
+   "id": "joepal_crude_t-shirt_female",
+   "label": "Fitted T-shirt",
+   "file": "parts/top-joepal_crude_t-shirt_female.bin",
+   "vertices": 1152,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18461000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22048
+    ]
+   },
+   "tex": {
+    "map": "top-joepal_crude_t-shirt_female-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.03922,
+   "gray": 0
+  },
+  {
+   "kind": "top",
+   "id": "namuhekam_male_polo_shirt",
+   "label": "Polo shirt",
+   "file": "parts/top-namuhekam_male_polo_shirt.bin",
+   "vertices": 2574,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.31474
+    ],
+    "y": [
+     1524,
+     4370,
+     0.5723600000000001
+    ],
+    "z": [
+     1892,
+     3946,
+     0.19557000000000002
+    ]
+   },
+   "tex": {
+    "map": "top-namuhekam_male_polo_shirt-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0
+  },
+  {
+   "kind": "top",
+   "id": "toigo_basic_tucked_t-shirt",
+   "label": "Tucked T-shirt",
+   "file": "parts/top-toigo_basic_tucked_t-shirt.bin",
+   "vertices": 1644,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "top-toigo_basic_tucked_t-shirt-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "top",
+   "id": "toigo_fisherman_sweater",
+   "label": "Knit sweater",
+   "file": "parts/top-toigo_fisherman_sweater.bin",
+   "vertices": 2511,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "top-toigo_fisherman_sweater-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "bottom",
+   "id": "cortu_cargo_pants",
+   "label": "Cargo trousers",
+   "file": "parts/bottom-cortu_cargo_pants.bin",
+   "vertices": 255,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "bottom-cortu_cargo_pants-map.webp",
+    "normal": "bottom-cortu_cargo_pants-normal.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "bottom",
+   "id": "cortu_jeans_shorts",
+   "label": "Denim shorts",
+   "file": "parts/bottom-cortu_jeans_shorts.bin",
+   "vertices": 342,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "bottom-cortu_jeans_shorts-map.webp",
+    "normal": "bottom-cortu_jeans_shorts-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "bottom",
+   "id": "toigo_harem_pants",
+   "label": "Patterned trousers",
+   "file": "parts/bottom-toigo_harem_pants.bin",
+   "vertices": 7030,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "bottom-toigo_harem_pants-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.01961,
+   "gray": 0
+  },
+  {
+   "kind": "bottom",
+   "id": "toigo_wool_pants",
+   "label": "Grey trousers",
+   "file": "parts/bottom-toigo_wool_pants.bin",
+   "vertices": 1593,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "bottom-toigo_wool_pants-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "bottom",
+   "id": "toigo_long_full_skirt",
+   "label": "Long skirt",
+   "file": "parts/bottom-toigo_long_full_skirt.bin",
+   "vertices": 3136,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "bottom-toigo_long_full_skirt-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.01961,
+   "gray": 0
+  },
+  {
+   "kind": "bottom",
+   "id": "toigo_skirt_with_lace_ruffle",
+   "label": "Ruffle skirt",
+   "file": "parts/bottom-toigo_skirt_with_lace_ruffle.bin",
+   "vertices": 3092,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "bottom-toigo_skirt_with_lace_ruffle-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.01961,
+   "gray": 0
+  },
+  {
+   "kind": "bottom",
+   "id": "toigo_tiered_skirt",
+   "label": "Tiered skirt",
+   "file": "parts/bottom-toigo_tiered_skirt.bin",
+   "vertices": 8686,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "bottom-toigo_tiered_skirt-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "aethelraed_flapper_dress",
+   "label": "Twenties dress",
+   "file": "parts/outfit-aethelraed_flapper_dress.bin",
+   "vertices": 6862,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "outfit-aethelraed_flapper_dress-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "mindfront_kimono",
+   "label": "Robe",
+   "file": "parts/outfit-mindfront_kimono.bin",
+   "vertices": 4092,
+   "scale": {
+    "x": [
+     13868,
+     14308,
+     0.95666
+    ],
+    "z": [
+     10854,
+     10981,
+     0.22246000000000002
+    ],
+    "y": [
+     881,
+     13137,
+     1.6005099999999999
+    ]
+   },
+   "tex": {
+    "map": "outfit-mindfront_kimono-map.webp",
+    "normal": "outfit-mindfront_kimono-normal.webp"
+   },
+   "del": true,
+   "zDepth": 61,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.0,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_camisole_dress_with_full_skirt",
+   "label": "Sundress",
+   "file": "parts/outfit-toigo_camisole_dress_with_full_skirt.bin",
+   "vertices": 6467,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_camisole_dress_with_full_skirt-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.01961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_dress_with_tiered_skirt",
+   "label": "Tiered dress",
+   "file": "parts/outfit-toigo_dress_with_tiered_skirt.bin",
+   "vertices": 12409,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_dress_with_tiered_skirt-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_halter_dress_knee_length",
+   "label": "Red dress",
+   "file": "parts/outfit-toigo_halter_dress_knee_length.bin",
+   "vertices": 2181,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_halter_dress_knee_length-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.01961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_halter_dress_with_fluted_skirt",
+   "label": "Evening gown",
+   "file": "parts/outfit-toigo_halter_dress_with_fluted_skirt.bin",
+   "vertices": 3589,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_halter_dress_with_fluted_skirt-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.07843,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_keyhole_neck_dress",
+   "label": "Patterned dress",
+   "file": "parts/outfit-toigo_keyhole_neck_dress.bin",
+   "vertices": 9623,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.27814
+    ],
+    "z": [
+     1892,
+     3946,
+     0.17223
+    ],
+    "y": [
+     1524,
+     4370,
+     0.57793
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_keyhole_neck_dress-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_shift_dress",
+   "label": "Shift dress",
+   "file": "parts/outfit-toigo_shift_dress.bin",
+   "vertices": 7814,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_shift_dress-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.01961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_female_double-breasted_suit",
+   "label": "Trouser suit",
+   "file": "parts/outfit-toigo_female_double-breasted_suit.bin",
+   "vertices": 6021,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_female_double-breasted_suit-map.webp",
+    "normal": "outfit-toigo_female_double-breasted_suit-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.9176,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_female_suit",
+   "label": "Skirt suit",
+   "file": "parts/outfit-toigo_female_suit.bin",
+   "vertices": 15758,
+   "scale": {},
+   "tex": {
+    "map": "outfit-toigo_female_suit-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_female_suit_2",
+   "label": "Pink suit",
+   "file": "parts/outfit-toigo_female_suit_2.bin",
+   "vertices": 9781,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_female_suit_2-map.webp",
+    "normal": "outfit-toigo_female_suit_2-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.7843,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_male_double-breasted_suit",
+   "label": "Double-breasted suit",
+   "file": "parts/outfit-toigo_male_double-breasted_suit.bin",
+   "vertices": 6021,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_male_double-breasted_suit-map.webp",
+    "normal": "outfit-toigo_male_double-breasted_suit-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.9176,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_male_suit_3",
+   "label": "Navy suit",
+   "file": "parts/outfit-toigo_male_suit_3.bin",
+   "vertices": 9795,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_male_suit_3-map.webp",
+    "normal": "outfit-toigo_male_suit_3-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.7843,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_male_suit_tie_and_jacket",
+   "label": "Grey suit",
+   "file": "parts/outfit-toigo_male_suit_tie_and_jacket.bin",
+   "vertices": 10982,
+   "scale": {
+    "x": [
+     13868,
+     14308,
+     1.1086600000000002
+    ],
+    "z": [
+     10854,
+     10981,
+     0.23046000000000003
+    ],
+    "y": [
+     881,
+     13137,
+     1.74451
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_male_suit_tie_and_jacket-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_suit_with_dinner_jacket",
+   "label": "Dinner jacket",
+   "file": "parts/outfit-toigo_suit_with_dinner_jacket.bin",
+   "vertices": 9363,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_suit_with_dinner_jacket-map.webp",
+    "normal": "outfit-toigo_suit_with_dinner_jacket-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.9176,
+   "gray": 0
+  },
+  {
+   "kind": "outfit",
+   "id": "toigo_suit_with_jacket_and_bowtie",
+   "label": "Suit and bow tie",
+   "file": "parts/outfit-toigo_suit_with_jacket_and_bowtie.bin",
+   "vertices": 14115,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "outfit-toigo_suit_with_jacket_and_bowtie-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "hat",
+   "id": "aethelraed_unraed_cloche_hat",
+   "label": "Bucket hat",
+   "file": "parts/hat-aethelraed_unraed_cloche_hat.bin",
+   "vertices": 556,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hat-aethelraed_unraed_cloche_hat-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.01176,
+   "gray": 0
+  },
+  {
+   "kind": "hat",
+   "id": "joepal_xmas_cap",
+   "label": "Santa hat",
+   "file": "parts/hat-joepal_xmas_cap.bin",
+   "vertices": 1154,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "hat-joepal_xmas_cap-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "hat",
+   "id": "culturalibre_motorcycle_helmet",
+   "label": "Motorbike helmet",
+   "file": "parts/hat-culturalibre_motorcycle_helmet.bin",
+   "vertices": 22689,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hat-culturalibre_motorcycle_helmet-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.3,
+   "gray": 0
+  },
+  {
+   "kind": "hat",
+   "id": "culturalibre_warrior_helmet",
+   "label": "Dragon helmet",
+   "file": "parts/hat-culturalibre_warrior_helmet.bin",
+   "vertices": 1714,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hat-culturalibre_warrior_helmet-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "hat",
+   "id": "mrgreaterthan_m1_helmet",
+   "label": "Army helmet",
+   "file": "parts/hat-mrgreaterthan_m1_helmet.bin",
+   "vertices": 117957,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.14266
+    ],
+    "y": [
+     791,
+     881,
+     0.24408
+    ],
+    "z": [
+     962,
+     5320,
+     0.20138
+    ]
+   },
+   "tex": {
+    "map": "hat-mrgreaterthan_m1_helmet-map.webp",
+    "normal": "hat-mrgreaterthan_m1_helmet-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.3,
+   "gray": 0
+  },
+  {
+   "kind": "glasses",
+   "id": "culturalibre_doc_ock_glasses",
+   "label": "Green goggles",
+   "file": "parts/glasses-culturalibre_doc_ock_glasses.bin",
+   "vertices": 10522,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "glasses-culturalibre_doc_ock_glasses-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "glasses",
+   "id": "spamrakuen_sagerfrogs_glasses_01",
+   "label": "Red frames",
+   "file": "parts/glasses-spamrakuen_sagerfrogs_glasses_01.bin",
+   "vertices": 2278,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.13983
+    ],
+    "y": [
+     791,
+     881,
+     0.2315
+    ],
+    "z": [
+     962,
+     5320,
+     0.19038
+    ]
+   },
+   "tex": {
+    "map": "glasses-spamrakuen_sagerfrogs_glasses_01-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0
+  },
+  {
+   "kind": "glasses",
+   "id": "spamrakuen_sagerfrogs_glasses_02",
+   "label": "Thin frames",
+   "file": "parts/glasses-spamrakuen_sagerfrogs_glasses_02.bin",
+   "vertices": 2530,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.13983
+    ],
+    "y": [
+     791,
+     881,
+     0.2315
+    ],
+    "z": [
+     962,
+     5320,
+     0.19038
+    ]
+   },
+   "tex": {
+    "map": "glasses-spamrakuen_sagerfrogs_glasses_02-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0
+  },
+  {
+   "kind": "glasses",
+   "id": "spamrakuen_sagerfrogs_glasses_03",
+   "label": "Gold frames",
+   "file": "parts/glasses-spamrakuen_sagerfrogs_glasses_03.bin",
+   "vertices": 5797,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.13983
+    ],
+    "y": [
+     791,
+     881,
+     0.2315
+    ],
+    "z": [
+     962,
+     5320,
+     0.19038
+    ]
+   },
+   "tex": {
+    "map": "glasses-spamrakuen_sagerfrogs_glasses_03-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0
+  },
+  {
+   "kind": "glasses",
+   "id": "spamrakuen_sagerfrogs_glasses_04",
+   "label": "Rimless",
+   "file": "parts/glasses-spamrakuen_sagerfrogs_glasses_04.bin",
+   "vertices": 2315,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.13983
+    ],
+    "y": [
+     791,
+     881,
+     0.2315
+    ],
+    "z": [
+     962,
+     5320,
+     0.19038
+    ]
+   },
+   "tex": {
+    "map": "glasses-spamrakuen_sagerfrogs_glasses_04-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0
+  },
+  {
+   "kind": "glasses",
+   "id": "spamrakuen_tbm_glasses_frames_01",
+   "label": "Black frames",
+   "file": "parts/glasses-spamrakuen_tbm_glasses_frames_01.bin",
+   "vertices": 723,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.13983
+    ],
+    "y": [
+     791,
+     881,
+     0.2315
+    ],
+    "z": [
+     962,
+     5320,
+     0.19038
+    ]
+   },
+   "tex": {
+    "map": "glasses-spamrakuen_tbm_glasses_frames_01-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.5,
+   "gray": 0
+  },
+  {
+   "kind": "glasses",
+   "id": "toigo_round_glasses_leopard",
+   "label": "Round tinted",
+   "file": "parts/glasses-toigo_round_glasses_leopard.bin",
+   "vertices": 4030,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "glasses-toigo_round_glasses_leopard-map.webp"
+   },
+   "del": false,
+   "zDepth": 69,
+   "alpha": true,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "cortu_t-bar",
+   "label": "T-bar shoes",
+   "file": "parts/shoes-cortu_t-bar.bin",
+   "vertices": 566,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "shoes-cortu_t-bar-map.webp",
+    "normal": "shoes-cortu_t-bar-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.1961,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "culturalibre_hero_boots_1",
+   "label": "Red boots",
+   "file": "parts/shoes-culturalibre_hero_boots_1.bin",
+   "vertices": 1909,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "shoes-culturalibre_hero_boots_1-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "culturalibre_hero_boots_2",
+   "label": "Blue boots",
+   "file": "parts/shoes-culturalibre_hero_boots_2.bin",
+   "vertices": 1358,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "shoes-culturalibre_hero_boots_2-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "culturalibre_heroine_boots_1",
+   "label": "Tall black boots",
+   "file": "parts/shoes-culturalibre_heroine_boots_1.bin",
+   "vertices": 2348,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "shoes-culturalibre_heroine_boots_1-map.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "culturalibre_male_boots",
+   "label": "Brown boots",
+   "file": "parts/shoes-culturalibre_male_boots.bin",
+   "vertices": 16072,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "shoes-culturalibre_male_boots-map.webp"
+   },
+   "del": true,
+   "zDepth": 70,
+   "alpha": true,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "toigo_ankle_boots_female",
+   "label": "White ankle boots",
+   "file": "parts/shoes-toigo_ankle_boots_female.bin",
+   "vertices": 2530,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "shoes-toigo_ankle_boots_female-map.webp",
+    "normal": "shoes-toigo_ankle_boots_female-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "toigo_ankle_boots_male",
+   "label": "Brown ankle boots",
+   "file": "parts/shoes-toigo_ankle_boots_male.bin",
+   "vertices": 2530,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "shoes-toigo_ankle_boots_male-map.webp",
+    "normal": "shoes-toigo_ankle_boots_male-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "toigo_ballet_flats",
+   "label": "Ballet flats",
+   "file": "parts/shoes-toigo_ballet_flats.bin",
+   "vertices": 5694,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "shoes-toigo_ballet_flats-map.webp",
+    "normal": "shoes-toigo_ballet_flats-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.9176,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "toigo_flats",
+   "label": "Leopard flats",
+   "file": "parts/shoes-toigo_flats.bin",
+   "vertices": 30724,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "shoes-toigo_flats-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 1.0,
+   "gray": 0
+  },
+  {
+   "kind": "shoes",
+   "id": "toigo_mj_cloth_shoes",
+   "label": "Strap shoes",
+   "file": "parts/shoes-toigo_mj_cloth_shoes.bin",
+   "vertices": 822,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "shoes-toigo_mj_cloth_shoes-map.webp",
+    "normal": "shoes-toigo_mj_cloth_shoes-normal.webp"
+   },
+   "del": true,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": null,
+   "shininess": 0.9176,
+   "gray": 0
+  },
+  {
+   "kind": "beard",
+   "id": "culturalibre_faun_beard",
+   "label": "Pointed beard",
+   "file": "parts/beard-culturalibre_faun_beard.bin",
+   "vertices": 7107,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "beard-culturalibre_faun_beard-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "culturalibre",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 1.0,
+   "gray": 0.2686
+  },
+  {
+   "kind": "beard",
+   "id": "rehmanpolanski_beard_viking",
+   "label": "Viking beard",
+   "file": "parts/beard-rehmanpolanski_beard_viking.bin",
+   "vertices": 6564,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "beard-rehmanpolanski_beard_viking-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "RehmanPolanski",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.96,
+   "gray": 0.1773
+  },
+  {
+   "kind": "beard",
+   "id": "rehmanpolanski_moustache_viking",
+   "label": "Bushy moustache",
+   "file": "parts/beard-rehmanpolanski_moustache_viking.bin",
+   "vertices": 1598,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "beard-rehmanpolanski_moustache_viking-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "RehmanPolanski",
+    "licence": "CC0",
+    "original": null
+   },
+   "shininess": 0.96,
+   "gray": 0.233
+  },
+  {
+   "kind": "beard",
+   "id": "culturalibre_dal_moustache",
+   "label": "Curled moustache",
+   "file": "parts/beard-culturalibre_dal_moustache.bin",
+   "vertices": 1181,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "beard-culturalibre_dal_moustache-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "culturalibre",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.003922,
+   "gray": 0.0008
+  },
+  {
+   "kind": "beard",
+   "id": "elvs_scruffy_beard1",
+   "label": "Scruffy beard",
+   "file": "parts/beard-elvs_scruffy_beard1.bin",
+   "vertices": 519,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.31594000000000005
+    ],
+    "y": [
+     1524,
+     4370,
+     0.57703
+    ],
+    "z": [
+     1892,
+     3946,
+     0.19743
+    ]
+   },
+   "tex": {
+    "map": "beard-elvs_scruffy_beard1-map.webp",
+    "normal": "beard-elvs_scruffy_beard1-normal.webp"
+   },
+   "del": false,
+   "zDepth": 55,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.3,
+   "gray": 0.385
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_50s_updo",
+   "label": "Fifties updo",
+   "file": "parts/hair-elvs_50s_updo.bin",
+   "vertices": 2763,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_50s_updo-map.webp"
+   },
+   "del": false,
+   "zDepth": 53,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.4356
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_adrienne_hair",
+   "label": "Side curls",
+   "file": "parts/hair-elvs_adrienne_hair.bin",
+   "vertices": 9352,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_adrienne_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 57,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.4069
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_ashley_may_hair",
+   "label": "Feathered",
+   "file": "parts/hair-elvs_ashley_may_hair.bin",
+   "vertices": 8208,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_ashley_may_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 57,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.3764
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_braid_bun",
+   "label": "Braided bun",
+   "file": "parts/hair-elvs_braid_bun.bin",
+   "vertices": 11029,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.27814
+    ],
+    "y": [
+     1524,
+     4370,
+     0.57793
+    ],
+    "z": [
+     1892,
+     3946,
+     0.17223
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_braid_bun-map.webp",
+    "ao": "hair-elvs_braid_bun-ao.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.5,
+   "gray": 0.5788
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_braided_rows",
+   "label": "Beaded braids",
+   "file": "parts/hair-elvs_braided_rows.bin",
+   "vertices": 22988,
+   "scale": {},
+   "tex": {
+    "map": "hair-elvs_braided_rows-map.webp",
+    "ao": "hair-elvs_braided_rows-ao.webp"
+   },
+   "del": true,
+   "zDepth": 57,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.0735
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_daisy_hair",
+   "label": "Long straight",
+   "file": "parts/hair-elvs_daisy_hair.bin",
+   "vertices": 6721,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_daisy_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 57,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.4095
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_grump_hair",
+   "label": "Swept back",
+   "file": "parts/hair-elvs_grump_hair.bin",
+   "vertices": 9522,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.31594000000000005
+    ],
+    "y": [
+     1524,
+     4370,
+     0.57703
+    ],
+    "z": [
+     1892,
+     3946,
+     0.19743
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_grump_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.5,
+   "gray": 0.4578
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_hazel_hair",
+   "label": "Long layers",
+   "file": "parts/hair-elvs_hazel_hair.bin",
+   "vertices": 4891,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.27814
+    ],
+    "y": [
+     1524,
+     4370,
+     0.57793
+    ],
+    "z": [
+     1892,
+     3946,
+     0.17223
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_hazel_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 55,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.3,
+   "gray": 0.3413
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_inverted_curly_bob",
+   "label": "Curly bob",
+   "file": "parts/hair-elvs_inverted_curly_bob.bin",
+   "vertices": 2340,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.27814
+    ],
+    "y": [
+     1524,
+     4370,
+     0.57793
+    ],
+    "z": [
+     1892,
+     3946,
+     0.17223
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_inverted_curly_bob-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.1,
+   "gray": 0.4076
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_island_princess_hair",
+   "label": "Very long",
+   "file": "parts/hair-elvs_island_princess_hair.bin",
+   "vertices": 7234,
+   "scale": {},
+   "tex": {
+    "map": "hair-elvs_island_princess_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 53,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.1235
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_katherine_hair",
+   "label": "Long fringe",
+   "file": "parts/hair-elvs_katherine_hair.bin",
+   "vertices": 5050,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_katherine_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 57,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.3339
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_keylth_hair",
+   "label": "Half up",
+   "file": "parts/hair-elvs_keylth_hair.bin",
+   "vertices": 3776,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.31594000000000005
+    ],
+    "y": [
+     1524,
+     4370,
+     0.57703
+    ],
+    "z": [
+     1892,
+     3946,
+     0.19743
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_keylth_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 52,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.5,
+   "gray": 0.5374
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_lady_hippy_hair",
+   "label": "Centre parting",
+   "file": "parts/hair-elvs_lady_hippy_hair.bin",
+   "vertices": 4418,
+   "scale": {},
+   "tex": {
+    "map": "hair-elvs_lady_hippy_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 53,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.554
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_lara_hair",
+   "label": "Long braid",
+   "file": "parts/hair-elvs_lara_hair.bin",
+   "vertices": 17360,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.27814
+    ],
+    "y": [
+     1524,
+     4370,
+     0.57793
+    ],
+    "z": [
+     1892,
+     3946,
+     0.17223
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_lara_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.5,
+   "gray": 0.1142
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_maxwell_hair",
+   "label": "Wavy short",
+   "file": "parts/hair-elvs_maxwell_hair.bin",
+   "vertices": 1174,
+   "scale": {},
+   "tex": {
+    "map": "hair-elvs_maxwell_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 57,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.03,
+   "gray": 0.212
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_micky_afro",
+   "label": "Puffs",
+   "file": "parts/hair-elvs_micky_afro.bin",
+   "vertices": 1864,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_micky_afro-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.5,
+   "gray": 0.0536
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_short_daisy_hair",
+   "label": "Short layers",
+   "file": "parts/hair-elvs_short_daisy_hair.bin",
+   "vertices": 3673,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_short_daisy_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 57,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.4095
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_that_80s_babe_hair",
+   "label": "Eighties",
+   "file": "parts/hair-elvs_that_80s_babe_hair.bin",
+   "vertices": 5968,
+   "scale": {
+    "x": [
+     3924,
+     10589,
+     0.31594000000000005
+    ],
+    "y": [
+     1524,
+     4370,
+     0.57703
+    ],
+    "z": [
+     1892,
+     3946,
+     0.19743
+    ]
+   },
+   "tex": {
+    "map": "hair-elvs_that_80s_babe_hair-map.webp"
+   },
+   "del": false,
+   "zDepth": 52,
+   "alpha": true,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.5,
+   "gray": 0.1724
+  },
+  {
+   "kind": "hair",
+   "id": "elvs_wavy_bob",
+   "label": "Wavy bob",
+   "file": "parts/hair-elvs_wavy_bob.bin",
+   "vertices": 4914,
+   "scale": {},
+   "tex": {
+    "map": "hair-elvs_wavy_bob-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": {
+    "author": "Elvaerwyn",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.2495
+  },
+  {
+   "kind": "hair",
+   "id": "culturalibre_hair_11",
+   "label": "Topknot",
+   "file": "parts/hair-culturalibre_hair_11.bin",
+   "vertices": 27400,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "hair-culturalibre_hair_11-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "culturalibre",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 0.0,
+   "gray": 0.8336
+  },
+  {
+   "kind": "hair",
+   "id": "culturalibre_hair_12",
+   "label": "Cartoon swoop",
+   "file": "parts/hair-culturalibre_hair_12.bin",
+   "vertices": 27417,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.148
+    ],
+    "z": [
+     962,
+     5320,
+     0.19221
+    ],
+    "y": [
+     791,
+     881,
+     0.23298000000000002
+    ]
+   },
+   "tex": {
+    "map": "hair-culturalibre_hair_12-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": {
+    "author": "culturalibre",
+    "licence": "CC-BY",
+    "original": "RodAlln"
+   },
+   "shininess": 0.0,
+   "gray": 0.8308
+  },
+  {
+   "kind": "hair",
+   "id": "culturalibre_hair_13",
+   "label": "Bunches",
+   "file": "parts/hair-culturalibre_hair_13.bin",
+   "vertices": 35174,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-culturalibre_hair_13-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "culturalibre",
+    "licence": "CC-BY",
+    "original": "ucupumar"
+   },
+   "shininess": 1.0,
+   "gray": 0.5084
+  },
+  {
+   "kind": "hair",
+   "id": "culturalibre_hair_14",
+   "label": "Kiss curl",
+   "file": "parts/hair-culturalibre_hair_14.bin",
+   "vertices": 37075,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1434
+    ],
+    "z": [
+     962,
+     5320,
+     0.20001000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.24098000000000003
+    ]
+   },
+   "tex": {
+    "map": "hair-culturalibre_hair_14-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": {
+    "author": "culturalibre",
+    "licence": "CC-BY",
+    "original": null
+   },
+   "shininess": 1.0,
+   "gray": 0.0008
+  },
+  {
+   "kind": "hair",
+   "id": "culturalibre_hair_17",
+   "label": "Long waves",
+   "file": "parts/hair-culturalibre_hair_17.bin",
+   "vertices": 8985,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-culturalibre_hair_17-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": {
+    "author": "culturalibre",
+    "licence": "CC-BY",
+    "original": "miccall"
+   },
+   "shininess": 1.0,
+   "gray": 0.3947
+  },
+  {
+   "kind": "hair",
+   "id": "culturalibre_hair_18",
+   "label": "Long, blunt fringe",
+   "file": "parts/hair-culturalibre_hair_18.bin",
+   "vertices": 5572,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-culturalibre_hair_18-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": false,
+   "credit": {
+    "author": "culturalibre",
+    "licence": "CC-BY",
+    "original": "miccall"
+   },
+   "shininess": 1.0,
+   "gray": 0.3103
+  },
+  {
+   "kind": "hair",
+   "id": "o4saken_chinesebob01",
+   "label": "Sleek bob",
+   "file": "parts/hair-o4saken_chinesebob01.bin",
+   "vertices": 12547,
+   "scale": {
+    "x": [
+     5399,
+     11998,
+     0.1398
+    ],
+    "z": [
+     962,
+     5320,
+     0.18441000000000002
+    ],
+    "y": [
+     791,
+     881,
+     0.22028
+    ]
+   },
+   "tex": {
+    "map": "hair-o4saken_chinesebob01-map.webp"
+   },
+   "del": false,
+   "zDepth": 50,
+   "alpha": true,
+   "credit": {
+    "author": "punkduck",
+    "licence": "CC BY 4.0",
+    "original": "o4saken"
+   },
+   "shininess": 0.1961,
+   "gray": 0.1948
+  }
+ ],
  "licence": "MakeHuman assets, CC0 (public domain): base mesh, targets, skeleton, skins, hair, eyebrows, eyelashes, eyes, teeth, tongue, clothes."
 }

@@ -1,0 +1,49 @@
+Character Creator data, converted from MakeHuman assets (makehumancommunity.org).
+
+Base mesh, morph targets, skeleton, skins, eyes, eyebrows, eyelashes, teeth, tongue, the system hair and clothes: MakeHuman, CC0.
+
+Community assets (CC-BY ones are used under Creative Commons Attribution):
+  hair: Shaggy (cortu_shaggy_green_hair) by Cortu, CC0
+  hair: Messy (cortu_short_messy_hair) by Cortu, CC0
+  hair: Straight, fringe (cortu_straight_bangs) by Cortu, CC0
+  hair: Curly (cortu_strawberry_cloud_hair) by Cortu, CC0
+  hair: Swept (culturalibre_hair_05) by Culturalibre, CC0
+  hair: Choppy (culturalibre_hair_06) by Culturalibre, CC0
+  hair: Tousled (faydaen_hair_1) by Faydaen, CC0
+  hair: Blunt bob (toigo_blunt_bob) by Toigo, CC0
+  hair: Blunt bob, fringe (toigo_blunt_bob_with_bangs) by Toigo, CC0
+  hair: Curled bob (toigo_curled_under_bob) by Toigo, CC0
+  hair: Curled bob, fringe (toigo_curled_under_bob_with_bangs) by Toigo, CC0
+  hair: Inverted bob (toigo_inverted_bob) by Toigo, CC0
+  hair: Inverted bob, fringe (toigo_inverted_bob_with_bangs) by Toigo, CC0
+  beard: Pointed beard (culturalibre_faun_beard) by culturalibre, CC0
+  beard: Viking beard (rehmanpolanski_beard_viking) by RehmanPolanski, CC0
+  beard: Bushy moustache (rehmanpolanski_moustache_viking) by RehmanPolanski, CC0
+  beard: Curled moustache (culturalibre_dal_moustache) by culturalibre, CC-BY
+  beard: Scruffy beard (elvs_scruffy_beard1) by Elvaerwyn, CC-BY
+  hair: Fifties updo (elvs_50s_updo) by Elvaerwyn, CC-BY
+  hair: Side curls (elvs_adrienne_hair) by Elvaerwyn, CC-BY
+  hair: Feathered (elvs_ashley_may_hair) by Elvaerwyn, CC-BY
+  hair: Braided bun (elvs_braid_bun) by Elvaerwyn, CC-BY
+  hair: Beaded braids (elvs_braided_rows) by Elvaerwyn, CC-BY
+  hair: Long straight (elvs_daisy_hair) by Elvaerwyn, CC-BY
+  hair: Swept back (elvs_grump_hair) by Elvaerwyn, CC-BY
+  hair: Long layers (elvs_hazel_hair) by Elvaerwyn, CC-BY
+  hair: Curly bob (elvs_inverted_curly_bob) by Elvaerwyn, CC-BY
+  hair: Very long (elvs_island_princess_hair) by Elvaerwyn, CC-BY
+  hair: Long fringe (elvs_katherine_hair) by Elvaerwyn, CC-BY
+  hair: Half up (elvs_keylth_hair) by Elvaerwyn, CC-BY
+  hair: Centre parting (elvs_lady_hippy_hair) by Elvaerwyn, CC-BY
+  hair: Long braid (elvs_lara_hair) by Elvaerwyn, CC-BY
+  hair: Wavy short (elvs_maxwell_hair) by Elvaerwyn, CC-BY
+  hair: Puffs (elvs_micky_afro) by Elvaerwyn, CC-BY
+  hair: Short layers (elvs_short_daisy_hair) by Elvaerwyn, CC-BY
+  hair: Eighties (elvs_that_80s_babe_hair) by Elvaerwyn, CC-BY
+  hair: Wavy bob (elvs_wavy_bob) by Elvaerwyn, CC-BY
+  hair: Topknot (culturalibre_hair_11) by culturalibre, CC-BY
+  hair: Cartoon swoop (culturalibre_hair_12) by culturalibre, from an original by RodAlln, CC-BY
+  hair: Bunches (culturalibre_hair_13) by culturalibre, from an original by ucupumar, CC-BY
+  hair: Kiss curl (culturalibre_hair_14) by culturalibre, CC-BY
+  hair: Long waves (culturalibre_hair_17) by culturalibre, from an original by miccall, CC-BY
+  hair: Long, blunt fringe (culturalibre_hair_18) by culturalibre, from an original by miccall, CC-BY
+  hair: Sleek bob (o4saken_chinesebob01) by punkduck, from an original by o4saken, CC BY 4.0

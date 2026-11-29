@@ -29,7 +29,9 @@ Use (Python 3 with numpy and Pillow):
 """
 import gzip, io, json, os, re, struct, sys, glob
 import numpy as np
-from PIL import Image
+from PIL import Image, PngImagePlugin
+PngImagePlugin.MAX_TEXT_CHUNK = PngImagePlugin.MAX_TEXT_MEMORY = 256 * 1024 * 1024   # (some packs embed huge metadata in their PNGs,
+from PIL import ImageFile; ImageFile.LOAD_TRUNCATED_IMAGES = True                       #  and a few are slightly malformed)
 
 MH = sys.argv[1] if len(sys.argv) > 1 else '/tmp/mh/mh/makehuman/data'
 SYS = sys.argv[2] if len(sys.argv) > 2 else '/tmp/mh/sys'
@@ -39,7 +41,7 @@ OUT = os.path.join(ROOT, 'experiments/character-creator/data')
 os.makedirs(os.path.join(OUT, 'tex'), exist_ok=True)
 SCALE = 0.1   # MakeHuman works in decimetres
 
-def pack(path, arrays, meta=None):
+def pack(path, arrays, meta=None, quiet=False):
     """arrays: list of (name, numpy array). Writes the gzipped container."""
     desc, blobs, off = [], [], 0
     for name, a in arrays:
@@ -54,7 +56,7 @@ def pack(path, arrays, meta=None):
     raw = struct.pack('<I', len(j)) + j + b''.join(blobs)
     with open(path, 'wb') as f:
         f.write(gzip.compress(raw, 9, mtime=0))
-    print(f'  {os.path.relpath(path, ROOT)}: {len(raw) / 1e6:.2f} MB raw, {os.path.getsize(path) / 1e6:.2f} MB gzipped')
+    if not quiet: print(f'  {os.path.relpath(path, ROOT)}: {len(raw) / 1e6:.2f} MB raw, {os.path.getsize(path) / 1e6:.2f} MB gzipped')
 
 # ---------------------------------------------------------------- base mesh
 def read_obj(path):
@@ -331,7 +333,7 @@ def read_mhclo(path):
     return d
 
 assets, arrays = [], []
-def add_asset(kind, aid, mhclo, label, texsize=1024, gray=False, keep_color=True, mat_override=None):
+def add_asset(kind, aid, mhclo, label, texsize=1024, gray=False, keep_color=True, mat_override=None, credit=None):
     if not os.path.exists(mhclo): print('   missing', mhclo); return
     c = read_mhclo(mhclo)
     obj = os.path.join(c['folder'], c.get('obj_file', '').strip() or (aid + '.obj'))
@@ -361,13 +363,24 @@ def add_asset(kind, aid, mhclo, label, texsize=1024, gray=False, keep_color=True
                 tex[out] = save_tex(src, f'{kind}-{aid}-{out}', 512 if out in ('ao',) or (out == 'normal' and aid not in CLOTHES) else texsize, alpha=has_alpha, gray=gray and out == 'map', quality=80)
     pre = f'a{len(assets)}'
     refs = np.array(c['refs'][:nv], np.uint16); w = np.array(c['weights'][:nv], np.float32); off = np.array(c['offsets'][:nv], np.float32)
-    arrays.extend([(pre + 'refs', refs[rv]), (pre + 'w', w[rv]), (pre + 'off', off[rv]), (pre + 'uv', ruv), (pre + 'index', ridx.astype(np.uint16 if len(rv) < 65536 else np.uint32))])
-    if c['delete']: arrays.append((pre + 'del', np.array(sorted(set(c['delete'])), np.uint16)))
+    wScale = max(float(np.abs(w).max()), 1.0) / 32767
+    # each part in its own small file, fetched when it's first worn; weights, offsets and texture
+    # coordinates as 16-bit numbers (the page scales them back)
+    w, off = w[rv], off[rv]
+    # (weights can be negative or well over 1, extrapolating from nearby vertices: signed, each part with its own scale)
+    offScale = float(np.abs(off).max() / 32767) or 1e-6
+    uvMin = ruv.min(0) if len(ruv) else np.zeros(2); uvScale = np.maximum((ruv.max(0) - uvMin) / 65535, 1e-9) if len(ruv) else np.ones(2)
+    part_arrays = [('refs', refs[rv]), ('w', np.round(w / wScale).astype(np.int16)), ('off', np.round(off / offScale).astype(np.int16)),
+                   ('uv', np.round((ruv - uvMin) / uvScale).astype(np.uint16)), ('index', ridx.astype(np.uint16 if len(rv) < 65536 else np.uint32))]
+    if c['delete']: part_arrays.append(('del', np.array(sorted(set(c['delete'])), np.uint16)))
+    os.makedirs(os.path.join(OUT, 'parts'), exist_ok=True)
+    pfile = f'parts/{kind}-{aid}.bin'
+    pack(os.path.join(OUT, pfile), part_arrays, {'offScale': offScale, 'wScale': wScale, 'uvMin': [float(x) for x in uvMin], 'uvScale': [float(x) for x in uvScale]}, quiet=True)
     sc = {k: [v[0], v[1], v[2] * SCALE] for k, v in c['scale'].items()}
-    assets.append({'kind': kind, 'id': aid, 'label': label, 'key': pre, 'scale': sc, 'tex': tex, 'del': bool(c['delete']),
+    assets.append({'kind': kind, 'id': aid, 'label': label, 'file': pfile, 'vertices': int(len(rv)), 'scale': sc, 'tex': tex, 'del': bool(c['delete']),
                    'zDepth': int(c.get('z_depth', '0').split()[0] or 0), 'alpha': 'map' in tex and Image.open(os.path.join(OUT, 'tex', tex['map'])).mode == 'RGBA',
-                   'shininess': float(mat.get('shininess', '0.3').split()[0]), 'gray': round(GRAY_MEAN.get(f'{kind}-{aid}-map', 0), 4) if gray else 0})
-    print(f'   {kind}/{aid}: {len(rv)} vertices, textures {list(tex)}')
+                   'credit': credit, 'shininess': float(mat.get('shininess', '0.3').split()[0]), 'gray': round(GRAY_MEAN.get(f'{kind}-{aid}-map', 0), 4) if gray else 0})
+    print(f'   {kind}/{aid}: {len(rv)} vertices, textures {list(tex)}, {os.path.getsize(os.path.join(OUT, pfile)) // 1024} KB')
 
 print('assets')
 add_asset('eyes', 'eyes', os.path.join(MH, 'eyes/high-poly/high-poly.mhclo'), 'Eyes', 512, mat_override=os.path.join(SYS, 'eyes/materials/brown.mhmat'))
@@ -401,7 +414,7 @@ PACK_HAIR = {'cortu_shaggy_green_hair': 'Shaggy', 'cortu_short_messy_hair': 'Mes
              'toigo_inverted_bob': 'Inverted bob', 'toigo_inverted_bob_with_bangs': 'Inverted bob, fringe'}
 for h, label in PACK_HAIR.items():
     f = os.path.join(PACKS, 'hair01_cc0', 'hair', h, h + '.mhclo')
-    if os.path.exists(f): add_asset('hair', h, f, label, 1024, gray=True)
+    if os.path.exists(f): add_asset('hair', h, f, label, 1024, gray=True, credit={'author': h.split('_')[0].capitalize(), 'licence': 'CC0', 'original': None})
     else: print('   (hair pack not unpacked: skipping', h + ')')
 
 # Clothes, hats, glasses and shoes from MakeHuman's CC0 community packs (shirts01, pants01, dress01,
@@ -436,7 +449,48 @@ for kind, cid, label in PACK_CLOTHES:
     if f: add_asset(kind, cid, f[0], label, 1024)
     else: print('   (pack not unpacked: skipping', cid + ')')
 
-pack(os.path.join(OUT, 'assets.bin'), arrays, {'assets': assets})
+# Beards and moustaches (bodyparts05: CC0, bodyparts06: CC-BY) and more hair (hair02, hair03: CC-BY),
+# unpacked into PACKS/<zip name>. CC-BY means the authors must be credited: the designer lists them
+# (Saved tab, Credits) from each asset's 'credit'. Only items whose own file agrees with the pack's
+# licence (not the ones marked AGPL). Textures at 768 px to keep the download down.
+def credit(author, lic, original=None):
+    return {'author': author, 'licence': lic, 'original': original}
+PACK_BEARDS = [
+    ('bodyparts05_cc0', 'culturalibre_faun_beard', 'Pointed beard', credit('culturalibre', 'CC0')),
+    ('bodyparts05_cc0', 'rehmanpolanski_beard_viking', 'Viking beard', credit('RehmanPolanski', 'CC0')),
+    ('bodyparts05_cc0', 'rehmanpolanski_moustache_viking', 'Bushy moustache', credit('RehmanPolanski', 'CC0')),
+    ('bodyparts06_cc-by', 'culturalibre_dal_moustache', 'Curled moustache', credit('culturalibre', 'CC-BY')),
+    ('bodyparts06_cc-by', 'elvs_scruffy_beard1', 'Scruffy beard', credit('Elvaerwyn', 'CC-BY')),
+]
+PACK_HAIR2 = [
+    ('elvs_50s_updo', 'Fifties updo'), ('elvs_adrienne_hair', 'Side curls'), ('elvs_ashley_may_hair', 'Feathered'), ('elvs_braid_bun', 'Braided bun'),
+    ('elvs_braided_rows', 'Beaded braids'), ('elvs_daisy_hair', 'Long straight'), ('elvs_grump_hair', 'Swept back'), ('elvs_hazel_hair', 'Long layers'),
+    ('elvs_inverted_curly_bob', 'Curly bob'), ('elvs_island_princess_hair', 'Very long'), ('elvs_katherine_hair', 'Long fringe'), ('elvs_keylth_hair', 'Half up'),
+    ('elvs_lady_hippy_hair', 'Centre parting'), ('elvs_lara_hair', 'Long braid'), ('elvs_maxwell_hair', 'Wavy short'), ('elvs_micky_afro', 'Puffs'),
+    ('elvs_short_daisy_hair', 'Short layers'), ('elvs_that_80s_babe_hair', 'Eighties'), ('elvs_wavy_bob', 'Wavy bob'),
+]
+PACK_HAIR3 = [
+    ('culturalibre_hair_11', 'Topknot', None), ('culturalibre_hair_12', 'Cartoon swoop', 'RodAlln'), ('culturalibre_hair_13', 'Bunches', 'ucupumar'),
+    ('culturalibre_hair_14', 'Kiss curl', None), ('culturalibre_hair_17', 'Long waves', 'miccall'), ('culturalibre_hair_18', 'Long, blunt fringe', 'miccall'),
+]
+for pk, bid, label, cr in PACK_BEARDS:
+    f = glob.glob(os.path.join(PACKS, pk, '**', bid + '.mhclo'), recursive=True)
+    if f: add_asset('beard', bid, f[0], label, 768, gray=True, credit=cr)
+    else: print('   (beard pack not unpacked: skipping', bid + ')')
+for hid, label in PACK_HAIR2:
+    f = glob.glob(os.path.join(PACKS, 'hair02_ccby', '**', hid + '.mhclo'), recursive=True)
+    if f: add_asset('hair', hid, f[0], label, 768, gray=True, credit=credit('Elvaerwyn', 'CC-BY'))
+for hid, label, orig in PACK_HAIR3:
+    f = glob.glob(os.path.join(PACKS, 'hair03_ccby', '**', hid + '.mhclo'), recursive=True)
+    if f: add_asset('hair', hid, f[0], label, 768, gray=True, credit=credit('culturalibre', 'CC-BY', orig))
+# (left out for being far too heavy for a phone or a headset: elvs_short_side_do, 70,000 vertices;
+#  o4saken_curly01, 123,000; the whole body is 14,500)
+for hid, label in [('o4saken_chinesebob01', 'Sleek bob')]:
+    f = glob.glob(os.path.join(PACKS, 'hair03_ccby', '**', hid + '.mhclo'), recursive=True)
+    if f: add_asset('hair', hid, f[0], label, 768, gray=True, credit=credit('punkduck', 'CC BY 4.0', 'o4saken'))
+
+# (the parts' list goes in manifest.json; their meshes are in parts/*.bin)
+if os.path.exists(os.path.join(OUT, 'assets.bin')): os.remove(os.path.join(OUT, 'assets.bin'))
 
 # ---------------------------------------------------------------- skins
 print('skins')
@@ -461,7 +515,7 @@ for f in sorted(glob.glob(os.path.join(SYS, 'eyes/materials/*.mhmat'))):
     src = os.path.join(os.path.dirname(f), os.path.basename(m.get('diffuseTexture', '')))
     if os.path.exists(src): eye_tex.append({'id': os.path.basename(f)[:-6], 'tex': save_tex(src, 'eye-' + os.path.basename(f)[:-6], 512, alpha=True)})
 
-json.dump({'sliders': sliders, 'skins': skins, 'eyes': eye_tex,
+json.dump({'sliders': sliders, 'skins': skins, 'eyes': eye_tex, 'assets': assets,
            'licence': 'MakeHuman assets, CC0 (public domain): base mesh, targets, skeleton, skins, hair, eyebrows, eyelashes, eyes, teeth, tongue, clothes.'},
           open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)
 total = sum(os.path.getsize(p) for p in glob.glob(os.path.join(OUT, '**/*'), recursive=True) if os.path.isfile(p))
@@ -472,3 +526,12 @@ files = sorted(os.path.relpath(p, os.path.dirname(OUT)).replace(os.sep, '/') for
                if os.path.isfile(p) and not p.endswith('files.json'))
 json.dump(files, open(os.path.join(OUT, 'files.json'), 'w'), indent=0)
 print(f'{len(files)} data files listed in data/files.json')
+
+# who made what, as text, next to the data (the designer shows the same on its Saved tab)
+with open(os.path.join(OUT, 'CREDITS.txt'), 'w') as f:
+    f.write('Character Creator data, converted from MakeHuman assets (makehumancommunity.org).\n\n'
+            'Base mesh, morph targets, skeleton, skins, eyes, eyebrows, eyelashes, teeth, tongue, the system hair and clothes: MakeHuman, CC0.\n\n'
+            'Community assets (CC-BY ones are used under Creative Commons Attribution):\n')
+    for a in assets:
+        c = a.get('credit')
+        if c: f.write(f"  {a['kind']}: {a['label']} ({a['id']}) by {c['author']}" + (f", from an original by {c['original']}" if c.get('original') else '') + f", {c['licence']}\n")

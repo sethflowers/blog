@@ -38,9 +38,9 @@ async function loadContainer(file, progress){
 let dataPromise = null;
 export function loadHumanData(progress){
   if (!dataPromise) dataPromise = (async () => {
-    const [manifest, base, targets, assets] = await Promise.all([
+    const [manifest, base, targets] = await Promise.all([
       fetch(dataURL('manifest.json')).then((r) => r.json()),
-      loadContainer('base.bin', progress), loadContainer('targets.bin', progress), loadContainer('assets.bin', progress)]);
+      loadContainer('base.bin', progress), loadContainer('targets.bin', progress)]);
     // the targets: indices were stored as differences
     const T = new Map();
     const names = targets.meta.names;
@@ -50,12 +50,31 @@ export function loadHumanData(progress){
       for (let k = 0; k < n; k++){ acc += targets.index[o + k]; idx[k] = acc; }
       T.set(names[t], { idx, d: targets.delta.subarray(o * 3, (o + n) * 3), s: targets.scale[t] });
     }
-    const parts = assets.meta.assets.map((a) => ({ ...a, refs: assets[a.key + 'refs'], w: assets[a.key + 'w'], off: assets[a.key + 'off'], uv: assets[a.key + 'uv'], index: assets[a.key + 'index'], del: assets[a.key + 'del'] || null }));
+    // the parts: their list now; each one's mesh when it's first worn (loadPart)
+    const parts = manifest.assets.map((a) => ({ ...a, refs: null }));
     // and the spiked styles made here (after the rest: codes number the hair choices in this order)
     parts.push(...makeSpikedHair(base));
     return { manifest, base, targets: T, parts };
   })();
   return dataPromise;
+}
+
+// a part's mesh, fetched the first time it's worn (weights, offsets and texture coordinates were
+// stored as 16-bit numbers)
+const partLoads = new Map();
+export function loadPart(def){
+  if (!def || def.refs) return Promise.resolve(def);
+  if (!partLoads.has(def.id)) partLoads.set(def.id, loadContainer(def.file).then((c) => {
+    const m = c.meta, n = c.refs.length / 3;
+    def.w = Float32Array.from(c.w, (v) => v * m.wScale);   // (signed, and can be well over 1: some fits extrapolate from their vertices)
+    def.off = Float32Array.from(c.off, (v) => v * m.offScale);
+    def.uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++){ def.uv[i * 2] = m.uvMin[0] + c.uv[i * 2] * m.uvScale[0]; def.uv[i * 2 + 1] = m.uvMin[1] + c.uv[i * 2 + 1] * m.uvScale[1]; }
+    def.index = c.index; def.del = c.del || null;
+    def.refs = c.refs;
+    return def;
+  }).catch((e) => { partLoads.delete(def.id); throw e; }));
+  return partLoads.get(def.id);
 }
 
 // ---------- the macro model: which targets, and how much of each ----------
@@ -151,6 +170,24 @@ export class Human {
     this.parts = new Map();   // id -> { def, mesh, geo }
     this.worn = {};
     this.blink = this.targetDelta('expr/eye-closure');
+  }
+
+  // Some parts hang off MakeHuman's helper shells, whose vertices have no bone weights: a vertex with
+  // none collapses to the skeleton's origin, stretching its triangles into long strips. Such a vertex
+  // borrows the weights of the nearest body vertex (worked out once, when first needed).
+  weighted(v){
+    const B = this.data.base, sw = B.skinWeight;
+    if (sw[v * 4] + sw[v * 4 + 1] + sw[v * 4 + 2] + sw[v * 4 + 3] > 0.5) return v;
+    if (!this.nearestBody) this.nearestBody = new Map();
+    if (this.nearestBody.has(v)) return this.nearestBody.get(v);
+    const p = B.pos, rv = B.bodyRV;
+    let best = rv[0], bd = Infinity;
+    for (let k = 0; k < rv.length; k++){
+      const u = rv[k], dx = p[u * 3] - p[v * 3], dy = p[u * 3 + 1] - p[v * 3 + 1], dz = p[u * 3 + 2] - p[v * 3 + 2], d = dx * dx + dy * dy + dz * dz;
+      if (d < bd){ bd = d; best = u; }
+    }
+    this.nearestBody.set(v, best);
+    return best;
   }
 
   // a target's offsets as a dense array over base vertices (for GPU morphs such as blinking)
@@ -293,7 +330,9 @@ export class Human {
     for (let i = 0; i < n; i++){
       const acc = new Map();
       for (let r = 0; r < 3; r++){
-        const v = def.refs[i * 3 + r], w = def.w[i * 3 + r];
+        // (some fits use weights a little below zero for the position; for the bones only positive ones count,
+        // or they can nearly cancel out and the normalised bone weights explode into long strips)
+        const v = this.weighted(def.refs[i * 3 + r]), w = Math.max(0, def.w[i * 3 + r]);
         if (!w) continue;
         for (let k = 0; k < 4; k++){ const bi = B.skinIndex[v * 4 + k], bw = B.skinWeight[v * 4 + k] * w; if (bw) acc.set(bi, (acc.get(bi) || 0) + bw); }
       }
@@ -385,8 +424,9 @@ export class Human {
     }
   }
   // wear these parts (ids, or null); the body under clothes is hidden where they say
-  setParts(list){
+  async setParts(list){
     const want = new Set(list.filter(Boolean));
+    await Promise.all([...want].map((id) => loadPart(this.data.parts.find((a) => a.id === id))));
     for (const id of want) this.part(id);
     for (const [id, part] of this.parts){
       if (want.has(id)) continue;
@@ -421,12 +461,13 @@ export class Human {
       if (holder[key]){ holder[key].visible = want && src.visible; holder[key].geometry = src.geometry; }
     };
     sync(this, 'bodyOutline', this.body);
-    for (const p of this.parts.values()) if (['hair', 'outfit', 'shoes', 'hat', 'top', 'bottom'].includes(p.def.kind)) sync(p, 'outline', p.mesh);
+    for (const p of this.parts.values()) if (['hair', 'beard', 'outfit', 'shoes', 'hat', 'top', 'bottom'].includes(p.def.kind)) sync(p, 'outline', p.mesh);
     if (want){ const m = getMat(); if (m.userData.olw) m.userData.olw.value = width; }
   }
   // ---------- posing ----------
   // from MakeHuman's A pose to standing relaxed: arms down by the sides, elbows a little bent
   relax(){
+    if (!this.joints) return;
     const B = this.boneByName, v = new THREE.Vector3();
     // always from the bind pose (snapshotting whatever the idle motion had left made it build up
     // over rebuilds until the person was bent double)
@@ -447,6 +488,7 @@ export class Human {
   }
   // the idle life: breathing, a slow sway, glances; blinking is a morph (cheap)
   idle(t, dt, look){
+    if (!this.joints) return;   // (not shaped yet: parts load before the first shape now)
     if (!this.restPose) this.relax();
     const B = this.boneByName, e = new THREE.Euler(), q = new THREE.Quaternion();
     this.bones.forEach((b, i) => b.quaternion.copy(this.restPose[i]));

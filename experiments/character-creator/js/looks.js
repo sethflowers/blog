@@ -182,7 +182,7 @@ export class Looks {
         const c = clay ? linHex('#6a5040') : k === 'lashes' ? linHex('#1a1410').map((v, i) => v * 0.5 + browCol[i] * 0.2) : browCol;
         m.color.setRGB(...c.map((v) => v / (d.gray || 0.3)));
         part.mesh.renderOrder = 5;
-      } else if (k === 'hair'){
+      } else if (k === 'hair' || k === 'beard'){
         m = this.mat('hair' + id, () => {
           const mm = clay ? new THREE.MeshStandardMaterial({ roughness: 0.8 }) : toon ? new THREE.MeshToonMaterial({ gradientMap: ramp() })
             : new THREE.MeshPhysicalMaterial({ roughness: 0.5, sheen: 0.25, sheenRoughness: 0.4, specularIntensity: 0.45, anisotropy: 0.85, anisotropyRotation: Math.PI / 2 });
@@ -190,7 +190,7 @@ export class Looks {
           return mm;
         });
         m.map = tex;
-        const hc = clay ? linHex(CLAY) : hairCol;
+        const hc = clay ? linHex(CLAY) : k === 'beard' && spec.beard.color !== 'auto' ? linHex(spec.beard.color) : hairCol;   // (auto: the hair's colour)
         m.color.setRGB(...hc.map((v) => v / (d.gray || 0.3)));
         if (m.sheenColor){ m.sheen = 0.35; m.sheenColor.setRGB(...hc.map((v) => Math.min(1, v * 1.5 + 0.04))); }
         m.normalMap = null;   // (some styles' normal maps made the strands look like chrome)

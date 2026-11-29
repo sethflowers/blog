@@ -235,3 +235,32 @@ heading was cut off).
   clothes, and the test caught it. Checked against a checkout of 1.3 with its own data (the same people
   for 8 seeds), pinned in the test (Person 1234), and a code made by 1.0 still opens the same person.
 - Presets: Punk Pat (a pink mohawk) and Santa. The data is now about 36 MB.
+
+## Version 1.5: facial hair, lots more hair, parts loaded when worn
+
+- **Facial hair**: a Facial hair choice on the Hair tab (pointed beard, Viking beard, bushy moustache,
+  curled moustache, scruffy beard, from MakeHuman's community packs bodyparts05 (CC0) and bodyparts06
+  (CC-BY)), with a colour that's Auto (the hair's) unless chosen.
+- **26 more hair styles** (52 in all, plus bald) from the community packs hair02 and hair03 (CC-BY):
+  a fifties updo, side curls, feathered, a braided bun, beaded braids, long straight, swept back, long
+  layers, a curly bob, very long, a long fringe, half up, a centre parting, a long braid, wavy short,
+  puffs, short layers, eighties, a wavy bob, a topknot, a cartoon swoop, bunches, a kiss curl, long
+  waves, a long blunt fringe, a sleek bob. Left out: anything whose own file says AGPL, and two styles
+  far too heavy for a phone or headset (70,000 and 123,000 vertices; the whole body is 14,500).
+- **Credits**: CC-BY means crediting the authors, so the Saved tab ends with a Credits list made from
+  each part's author and licence (and `data/CREDITS.txt` lists every community part).
+- **Parts load when they're worn.** All the clothes and hair were in one 27 MB file fetched before
+  the designer could start. Now each part is its own small file (`data/parts/`), fetched the first time
+  it's worn, and its weights, offsets and texture coordinates are 16-bit numbers: the start downloads
+  about 7 MB instead of 33, and the whole offline copy is 41 MB instead of 52. Putting things on is
+  asynchronous now, so the person stays hidden until the first build is done (its skeleton isn't
+  attached before then; the first frames threw).
+- **Stray strips**: a dozen of the new hair styles and beards had long strips flying off them. Some
+  MakeHuman fits use weights well outside 0..1 (one is 2.8, extrapolating from its three vertices), and
+  the first packing clipped them, first to 0..1, then to ±2 (which also flung one shoe 50 cm into the
+  floor and lifted the whole person). Each part now has its own weight scale. Two smaller fixes on the
+  way: for the bones only positive weights count (negative ones could cancel and blow up the
+  normalised bone weights), and a part vertex hung off a helper vertex with no bone weights borrows its
+  nearest body vertex's. Test: every one of the 146 parts is fitted to the body and checked for
+  stretched triangles.
+- Seeds and codes unchanged (new controls at the end, a random person keeps the original hair).

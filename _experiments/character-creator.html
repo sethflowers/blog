@@ -2,7 +2,7 @@
 title: Character Creator
 description: Design a person, from photo-real to cartoon, with hundreds of sliders for every part of the face and body, hair, skin and clothes. Name and save them, and move them to another device (or another game) with a short code or a seed number. On an iPad, a computer or in VR.
 date: 2026-11-27
-version: "1.4"
+version: "1.5"
 layout: null
 ---
 {% raw %}
@@ -228,7 +228,7 @@ if ('serviceWorker' in navigator){
   // (the QR scanner is only fetched when you scan, so it isn't waited for)
   try { var m = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports; for (var k in m) if (!/jsQR/.test(m[k])) add(m[k]); } catch (e) {}
   add(MAIN);
-  add('/experiments/character-creator/data/targets.bin', 30); add('/experiments/character-creator/data/assets.bin', 16); add('/experiments/character-creator/data/base.bin', 4);
+  add('/experiments/character-creator/data/targets.bin', 30); add('/experiments/character-creator/data/base.bin', 4);
   function show(p, t){ if (p > shown) shown = p; fill.style.width = shown + '%'; if (txt.textContent !== t) txt.textContent = t; }
   function tick(){
     if (done || failed) return;
@@ -236,7 +236,7 @@ if ('serviceWorker' in navigator){
     var f = total ? have / total : 0;
     if (building && f >= 1) show(Math.min(97, shown + (97 - shown) * 0.03), BUILD);
     else { show(3 + 84 * f, ''); txt.textContent = 'Loading… ' + Math.round(shown) + '%'; }
-    if (Date.now() - t0 > 20000 && !note.textContent){ note.textContent = 'Still going: the first time takes a while on a slow connection (about 36 MB).'; retry.style.display = 'inline-block'; }
+    if (Date.now() - t0 > 20000 && !note.textContent){ note.textContent = 'Still going: the first time takes a while on a slow connection (about 7 MB).'; retry.style.display = 'inline-block'; }
   }
   var iv = setInterval(tick, 150); tick();
   retry.onclick = function(){ location.reload(); };

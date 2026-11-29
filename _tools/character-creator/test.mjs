@@ -128,6 +128,19 @@ check(worn.includes('long01') && worn.includes('female_casualsuit01') && !worn.s
 const vis = await ev(`[...__cc.character.human.parts.values()].filter((p) => p.mesh.visible).map((p) => p.def.id)`);
 check(!vis.includes('short02') && !vis.includes('shoes04'), 'what was taken off is hidden');
 
+// every part fits without stretched triangles (weights packed into too small a range once flung
+// vertices of a dozen hair styles and beards into long strips)
+{
+  const r = await ev(`(async () => { const M = await import('/experiments/character-creator/js/mh.js'); const H = __cc.character.human, p = H.pos; const bad = [];
+    for (const d of __cc.data.parts){ await M.loadPart(d); const n = d.refs.length / 3, out = new Float32Array(n * 3), sc = [1, 1, 1];
+      ['x', 'y', 'z'].forEach((ax, k) => { const s = d.scale[ax]; if (s) sc[k] = Math.abs(p[s[0] * 3 + k] - p[s[1] * 3 + k]) / s[2]; });
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) out[i * 3 + k] = d.w[i * 3] * p[d.refs[i * 3] * 3 + k] + d.w[i * 3 + 1] * p[d.refs[i * 3 + 1] * 3 + k] + d.w[i * 3 + 2] * p[d.refs[i * 3 + 2] * 3 + k] + d.off[i * 3 + k] * 0.1 * sc[k];
+      let maxE = 0; const I = d.index;
+      for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++){ const a = I[t + k] * 3, b = I[t + (k + 1) % 3] * 3; maxE = Math.max(maxE, Math.hypot(out[a] - out[b], out[a + 1] - out[b + 1], out[a + 2] - out[b + 2])); }
+      if (maxE > 0.35) bad.push(d.id + ' ' + maxE.toFixed(2) + ' m'); }
+    return { n: __cc.data.parts.length, bad }; })()`);
+  check(r.bad.length === 0, `all ${r.n} parts fit without stretched triangles` + (r.bad.length ? ': ' + r.bad.join(', ') : ''));
+}
 // spikes and mohawks (made here), mixing and matching, glasses, hats over hair
 await ev(`__cc.setValue('hair.style', 'spiky')`); await settle();
 let w = await ev('[...__cc.character.human.worn]');
@@ -135,6 +148,19 @@ check(w.includes('spiky') && w.includes('short04'), 'spiky hair (with a buzz cut
 await ev(`__cc.setValue('hair.style', 'mohawk')`); await settle();
 w = await ev('[...__cc.character.human.worn]');
 check(w.includes('mohawk') && !w.includes('short04') && !w.includes('spiky'), 'a mohawk, with shaved sides');
+// facial hair: a beard, coloured like the hair unless chosen
+await ev(`__cc.setValue('hair.color', '#5c3a1f'); __cc.setValue('beard.style', 'rehmanpolanski_beard_viking')`); await settle();
+w = await ev('[...__cc.character.human.worn]');
+const beardSame = await ev(`(() => { const H = __cc.character.human, b = H.parts.get('rehmanpolanski_beard_viking'), h = H.parts.get(__cc.spec.hair.style);
+  // (each material's colour is the chosen colour over its own texture's average brightness)
+  const cb = b.mesh.material.color.clone().multiplyScalar(b.def.gray), ch = h.mesh.material.color.clone().multiplyScalar(h.def.gray);
+  return __cc.spec.beard.color === 'auto' && Math.abs(cb.r - ch.r) + Math.abs(cb.g - ch.g) + Math.abs(cb.b - ch.b) < 0.01; })()`);
+check(w.includes("rehmanpolanski_beard_viking") && beardSame, "a beard, the colour of the hair");
+check((await ev(`__cc.CONTROL['beard.style'].options.length`)) >= 6, `beards and moustaches (${await ev(`__cc.CONTROL['beard.style'].options.length - 1`)})`);
+await ev(`__cc.frameFor('face'); __cc.studio.frame('face', __cc.character, true)`); await shot('03c-beard');
+await ev(`__cc.setValue('beard.style', 'none')`); await settle();
+await ev(`__cc.showCat('saved')`);
+check(await ev(`document.getElementById('side-body').textContent.includes('Elvaerwyn (CC-BY)')`), 'the Saved tab credits the CC-BY authors');
 await ev(`__cc.setValue('outfit.mode', 'mix'); __cc.setValue('outfit.top', 'namuhekam_male_polo_shirt'); __cc.setValue('outfit.bottom', 'toigo_long_full_skirt'); __cc.setValue('outfit.glasses', 'spamrakuen_tbm_glasses_frames_01')`); await settle();
 w = await ev('[...__cc.character.human.worn]');
 check(w.includes('namuhekam_male_polo_shirt') && w.includes('toigo_long_full_skirt') && w.includes('spamrakuen_tbm_glasses_frames_01') && !w.includes('female_casualsuit01'), 'mix and match a top and bottoms, and glasses');
@@ -174,7 +200,7 @@ check(pin === PIN_1234, `Person 1234 is still the same person (${pin})`);
 const old = await ev(`(() => { const s = __cc.fromCode('CC2-_QAQkoAX_xI0VoBjlv5ab8Or'), b = __cc.fromSeed(4242);
   return { ok: s.name === 'Zoë' && s.hair.color === '#123456' && s.mods['nose-hump-decr|incr'] === 0.5 && JSON.stringify(s.macro) === JSON.stringify(b.macro) && s.outfit.outfit === b.outfit.outfit && s.outfit.mode === 'whole' }; })()`);
 check(old.ok, 'a code made by version 1.0 still opens the same person');
-check(await ev(`__cc.CONTROL['hair.style'].options.length`) >= 26, `more hair styles (${await ev(`__cc.CONTROL['hair.style'].options.length - 1`)})`);
+check(await ev(`__cc.CONTROL['hair.style'].options.length`) >= 52, `lots of hair styles (${await ev(`__cc.CONTROL['hair.style'].options.length - 1`)})`);
 // nothing a child shouldn't see: no genital or nipple sliders shown, and no such shapes in the data
 const adult = await ev(`(() => { const shown = __cc.CONTROLS.filter((c) => !c.hidden && /^mods[.](bulge|nipple)|genit|penis|testic/i.test(c.key) || !c.hidden && /genital|nipple/i.test(c.label)).map((c) => c.key);
   const data = [...__cc.data.targets.keys()].filter((n) => /^mod[/](bulge|nipple)|genit|penis|testic/i.test(n)); return shown.concat(data); })()`);
