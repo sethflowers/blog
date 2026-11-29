@@ -464,7 +464,7 @@ check(true, 'a photo person\'s body designed in the Character Creator');
 const photosOk = () => ev(`(async () => {
   const raw = await new Promise((res) => { const r = indexedDB.open('sherlock-cast', 1); r.onsuccess = () => { const q = r.result.transaction('people').objectStore('people').getAll(); q.onsuccess = () => res(q.result); }; });
   const R = raw.find((p) => p.name === 'Grandma Rose');
-  if (!R || !R.bodySpec || !['front', 'left', 'right'].every((k) => R.photos[k] && R.photos[k].bytes && R.photos[k].bytes.byteLength > 500)) return false;
+  if (!R || !R.bodySpec || !['front', 'left', 'right'].every((k) => R.photos[k] && !(R.photos[k] instanceof Blob) && R.photos[k].bytes instanceof ArrayBuffer && R.photos[k].bytes.byteLength > 500)) return false;
   const C = await import('/experiments/sherlock/js/cast.js');
   const p = (await C.listCast()).find((x) => x.name === 'Grandma Rose');
   for (const k of ['front', 'left', 'right']){ const b = await createImageBitmap(p.photos[k]); if (b.width < 50) return false; }

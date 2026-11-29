@@ -37,13 +37,14 @@ async function tx(mode, fn){ const d = await db(); return new Promise((res, rej)
 // link to its file in the database, and putting that Blob back in (saving an edit, e.g. after designing
 // a photo person's body) could delete the file it pointed to: the photos came back empty (1.4).
 const PHOTO_KEYS = ['front', 'left', 'right'];
-async function toBytes(b){ if (!b) return null; if (b.bytes) return b; try { return { type: b.type || 'image/jpeg', bytes: await b.arrayBuffer() }; } catch (e) { return null; } }
-const toBlob = (v) => (!v ? null : v.bytes ? new Blob([v.bytes], { type: v.type || 'image/jpeg' }) : v);
+async function toBytes(b){ if (!b) return null; if (!(b instanceof Blob)) return b.bytes instanceof ArrayBuffer ? b : null; try { return { type: b.type || 'image/jpeg', bytes: await b.arrayBuffer() }; } catch (e) { return null; } }
+// (a Blob has a bytes() method of its own in newer browsers: the saved form is told apart by not being a Blob)
+const toBlob = (v) => (!v ? null : v instanceof Blob ? v : v.bytes instanceof ArrayBuffer ? new Blob([v.bytes], { type: v.type || 'image/jpeg' }) : null);
 export async function listCast(){
   let all;
   try { const d = await db(); all = await new Promise((res) => { const r = d.transaction(STORE).objectStore(STORE).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => res([]); }); } catch (e) { return []; }
   // (photos saved by 1.3 or earlier are still Blobs: read them into memory now, and save them as bytes next time)
-  for (const p of all) if (p.photos) for (const k of PHOTO_KEYS){ if (p.photos[k] && !p.photos[k].bytes){ const v = await toBytes(p.photos[k]); if (v) p.photos[k] = v; } p.photos[k] = toBlob(p.photos[k]); if (!p.photos[k]) delete p.photos[k]; }
+  for (const p of all) if (p.photos) for (const k of PHOTO_KEYS){ if (p.photos[k] instanceof Blob){ const v = await toBytes(p.photos[k]); if (v) p.photos[k] = v; } p.photos[k] = toBlob(p.photos[k]); if (!p.photos[k]) delete p.photos[k]; }
   return all.sort((a, b) => a.created - b.created);
 }
 export async function saveCast(p){
