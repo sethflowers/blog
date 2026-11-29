@@ -1,17 +1,20 @@
 // The case file: what you've found out so far, what's left to do, the comparisons in your notebook, and
 // what happens when you accuse someone. Built on a mystery from mystery.js; no three.js here.
-import { PROF, PROFESSIONS, TRACE_KINDS, SOLES, PATTERNS, HEIGHTS, CAR_NAME, WEAPONS, DIFFICULTY, fitter, placeCar } from './mystery.js';
+import { PROF, PROFESSIONS, TRACE_KINDS, SOLES, PATTERNS, HEIGHTS, DIFFICULTY, fitter, placeCar } from './mystery.js';
+import { loc } from './locations.js';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const first = (p) => p.name.split(' ')[0];
-const placeName = (pl) => (pl.startsWith('cabin') ? 'cabin ' + pl.slice(5) : 'the ' + CAR_NAME[pl]);
+// where someone was, in words: "cabin 3", "the lounge car"
+const placeName = (pl, L) => (pl.startsWith('cabin') ? L.bedroom + ' ' + pl.slice(5) : 'the ' + L.rooms[pl]);
 
 export class Case {
   constructor(m, saved){
     this.m = m; this.D = DIFFICULTY[m.difficulty];
     this.P = m.people; this.victim = this.P[m.victim]; this.murderer = this.P[m.murderer];
     this.suspects = this.P.filter((p) => p !== this.victim);
-    this.weapon = WEAPONS.find((w) => w.id === m.weapon);
+    this.L = loc(m.location);
+    this.weapon = this.L.weapons.find((w) => w.id === m.weapon);
     this.found = new Set(saved ? saved.found : []);
     this.crossed = new Set(saved ? saved.crossed : []);
     this.warnings = saved ? saved.warnings : this.D.warnings;
@@ -42,11 +45,12 @@ export class Case {
   weaponText(){ return `${cap(this.weapon.name)}, lying on the floor. It belongs on ${this.weapon.from}.`; }
   printText(){
     const c = this.m.clues.print;
-    if (c.show === 'full') return `A clear fingerprint! It's ${PATTERNS[c.pattern]}. Take everyone's fingerprints, then compare them in your notebook to find whose it is.`;
-    return `Only part of a fingerprint, smudged. You can just see it's ${PATTERNS[c.pattern]}. Whose fingerprints have ${PATTERNS[c.pattern]}?`;
+    const how = 'To find out whose it is, take everyone\'s fingerprints: walk up to each person, tap them, and press "🖐 Take their fingerprints". Then compare them in your notebook.';
+    if (c.show === 'full') return `A clear fingerprint! It's ${PATTERNS[c.pattern]}. ${how}`;
+    return `Only part of a fingerprint, smudged. You can just see it's ${PATTERNS[c.pattern]}. ${how}`;
   }
   footText(){
-    const c = this.m.clues.foot, where = `Footprints in the ${this.m.medium}, going towards the ${this.dirOfPrints()} of the train.`;
+    const c = this.m.clues.foot, where = `Footprints in the ${this.m.medium}, going towards ${this.L.dir[this.dirOfPrints()]}.`;
     if (c.show === 'both') return `${where} Size ${c.size}, made by ${SOLES[c.sole]}.`;
     if (c.show === 'size') return `${where} They're smudged: you can measure them (size ${c.size}) but you can't tell what kind of shoe made them.`;
     return `${where} They're smudged: you can see the pattern of ${SOLES[c.sole]}, but you can't measure them.`;
@@ -99,7 +103,7 @@ export class Case {
     add('door', '🚪 The door handle', this.doorText(), this.doorPrinter() ? { print: { ...this.printOf(this.doorPrinter()), part: 'full' }, target: 'door' } : {});
     add('glass', '🥃 The glass', this.glassText(), this.glassPrinter() ? { print: { ...this.printOf(this.glassPrinter()), part: 'full' }, target: 'glass' } : {});
     add('coke', '🥤 The Coke', this.cokeText());
-    add('conductor', '🎩 The conductor', this.m.conductorSays);
+    add('conductor', `${this.L.staff.icon} ${this.L.staff.title}`, this.m.conductorSays);
     return out;
   }
   // what you know about whether p could have done it: { out: [reasons they can't have], fits: [clues they fit] }
@@ -107,7 +111,7 @@ export class Case {
     const out = [], fits = [], m = this.m;
     // alibis
     if (p.with != null){ const o = this.P[p.with]; if (this.has(`p${p.i}-where`) && this.has(`p${o.i}-where`)) out.push(`was with ${first(o)} (they both say so)`); }
-    if (m.confirmed.includes(p.i) && this.has('conductor')) out.push('the conductor heard them in their cabin');
+    if (m.confirmed.includes(p.i) && this.has('conductor')) out.push(`${this.L.staff.name} heard them in their ${this.L.bedroom}`);
     const F = (k) => fitter(k, m.clues)(p);
     if (this.has('weapon-print') && this.has(`p${p.i}-prints`)) (F('print') ? fits : out).push(F('print') ? 'fingerprint' : 'fingerprint doesn\'t match');
     if (this.has('foot') && this.has(`p${p.i}-shoes`)) (F('foot') ? fits : out).push(F('foot') ? 'footprints' : 'shoes don\'t match');
@@ -122,18 +126,18 @@ export class Case {
   // ---------- the to-do list ----------
   jobs(){
     const J = [], m = this.m, n = (k) => this.suspects.filter((p) => this.has(`p${p.i}-${k}`)).length, S = this.suspects.length;
-    if (!this.has('body')){ J.push({ id: 'go', text: `Go to the ${CAR_NAME[m.scene]}: something has happened!`, target: 'body' }); return J; }
+    if (!this.has('body')){ J.push({ id: 'go', text: `Go to the ${this.L.rooms[m.scene]}: something has happened!`, target: 'body' }); return J; }
     if (!this.has('body-look')) J.push({ id: 'body-look', text: 'Look closely at the body 🔍', target: 'body' });
     if (!this.has('note')) J.push({ id: 'note', text: 'Check the victim\'s pockets', target: 'body' });
-    if (!this.has('weapon-print')) J.push({ id: 'weapon', text: `Dust the ${this.weapon.name.replace(/^an? /, '')} for fingerprints 🖌`, target: 'weapon' });
+    if (!this.has('weapon-print')) J.push({ id: 'weapon', text: `Dust the ${this.weapon.name.replace(/^an? /, '')} for fingerprints 🖌`, how: 'Tap the weapon by the body', target: 'weapon' });
     if (!this.has('foot')) J.push({ id: 'foot', text: 'Measure the footprints 📏', target: 'foot' });
     if (this.hasFibre && !this.has('fibre')) J.push({ id: 'fibre', text: 'Search the scene for more clues', target: 'fibre' });
     const talked = this.suspects.filter((p) => this.has(`p${p.i}-where`) && this.has(`p${p.i}-heard`)).length;
-    if (talked < S) J.push({ id: 'talk', text: `Question everyone (${talked}/${S}) 💬`, target: 'person' });
-    if (n('prints') < S) J.push({ id: 'prints', text: `Take everyone's fingerprints (${n('prints')}/${S}) 🖐`, target: 'person' });
-    if (n('shoes') < S) J.push({ id: 'shoes', text: `Check everyone's shoes (${n('shoes')}/${S}) 👟`, target: 'person' });
+    if (talked < S) J.push({ id: 'talk', text: `Question everyone (${talked}/${S}) 💬`, how: 'Walk up to someone and tap them', target: 'person' });
+    if (n('prints') < S) J.push({ id: 'prints', text: `Take everyone's fingerprints (${n('prints')}/${S}) 🖐`, how: 'Walk up to someone, tap them, press 🖐', target: 'person' });
+    if (n('shoes') < S) J.push({ id: 'shoes', text: `Check everyone's shoes (${n('shoes')}/${S}) 👟`, how: 'Walk up to someone, tap them, press 👟', target: 'person' });
     if ((this.hasHair || this.hasFibre || m.kinds.includes('height')) && n('look') < S) J.push({ id: 'look', text: `Look carefully at everyone (${n('look')}/${S}) 👀`, target: 'person' });
-    if (!this.has('conductor')) J.push({ id: 'conductor', text: 'Talk to the conductor 🎩', target: 'conductor' });
+    if (!this.has('conductor')) J.push({ id: 'conductor', text: `Talk to ${this.L.staff.name} ${this.L.staff.icon}`, target: 'conductor' });
     J.push({ id: 'accuse', text: 'Work out who did it, then accuse them! 👉', target: 'accuse', last: true });
     return J;
   }
@@ -149,8 +153,8 @@ export class Case {
   }
   whyNot(p){
     const m = this.m;
-    if (p.with != null) return `${p.name} was with ${this.P[p.with].name} in ${placeName(p.place)} the whole time. They both said so.`;
-    if (m.confirmed.includes(p.i)) return `The conductor heard ${p.name} in cabin ${p.cabin} during the blackout.`;
+    if (p.with != null) return `${p.name} was with ${this.P[p.with].name} in ${placeName(p.place, this.L)} the whole time. They both said so.`;
+    if (m.confirmed.includes(p.i)) return `${cap(this.L.staff.name)} heard ${p.name} in ${this.L.bedroom} ${p.cabin} during the blackout.`;
     for (const k of m.kinds){
       if (fitter(k, m.clues)(p)) continue;
       return {
@@ -159,7 +163,7 @@ export class Case {
         trace: `The ${PROF[m.clues.trace.prof].trace} on the coat doesn't come from a ${PROF[p.prof].name.toLowerCase()}'s work.`,
         hair: `${first(p)}'s hair is ${p.hair}, not ${m.clues.hair.colour}.`,
         fibre: `${first(p)}'s clothes are ${p.coat}, not ${m.clues.fibre.colour}.`,
-        direction: `The footsteps went towards the ${m.clues.direction ? m.clues.direction.dir : ''} of the train, but ${first(p)} was in ${placeName(p.place)}.`,
+        direction: `The footsteps went towards ${m.clues.direction ? this.L.dir[m.clues.direction.dir] : ''}, but ${first(p)} was in ${placeName(p.place, this.L)}.`,
         height: `The figure in the lightning was ${HEIGHTS[m.clues.height.band]}. ${first(p)} is ${HEIGHTS[p.heightBand]}.`,
       }[k];
     }
@@ -168,7 +172,7 @@ export class Case {
   // how it really happened, and the clues that prove it
   solution(){
     const m = this.m, M = this.murderer, V = this.victim, lines = [];
-    lines.push(`${M.name} said they were in ${placeName(M.place)}, on their own. But really they crept to the ${CAR_NAME[m.scene]} in the dark, and hit ${first(V)} with ${this.weapon.name}.`);
+    lines.push(`${M.name} said they were in ${placeName(M.place, this.L)}, on their own. But really they crept to the ${this.L.rooms[m.scene]} in the dark, and hit ${first(V)} with ${this.weapon.name}.`);
     const why = m.victimNote.find((t) => t.includes(M.name));
     if (why) lines.push(`Why? ${first(V)}'s note says it: "${why}"`);
     for (const k of m.kinds){
@@ -178,14 +182,14 @@ export class Case {
         trace: `The ${PROF[M.prof].trace} on ${first(V)}'s coat came from ${first(M)}, the ${PROF[M.prof].name.toLowerCase()}.`,
         hair: `The ${M.hair} hair on ${first(V)}'s collar was ${first(M)}'s.`,
         fibre: `The ${M.coat} thread on the door frame came from ${first(M)}'s clothes.`,
-        direction: `The footsteps hurried towards the ${m.clues.direction ? m.clues.direction.dir : ''} of the train, where ${first(M)} said they'd been.`,
+        direction: `The footsteps hurried towards ${m.clues.direction ? this.L.dir[m.clues.direction.dir] : ''}, where ${first(M)} said they'd been.`,
         height: `The figure in the lightning was ${HEIGHTS[M.heightBand]}, like ${first(M)}.`,
       }[k];
       if (t) lines.push(t);
     }
     const clear = [];
     for (const [a, b] of m.pairs) clear.push(`${first(this.P[a])} and ${first(this.P[b])} were together, so neither of them could have done it.`);
-    for (const i of m.confirmed) clear.push(`The conductor heard ${first(this.P[i])} in their cabin.`);
+    for (const i of m.confirmed) clear.push(`${cap(this.L.staff.name)} heard ${first(this.P[i])} in their ${this.L.bedroom}.`);
     return { lines, clear };
   }
   rank(right){

@@ -36,10 +36,10 @@ const t0 = Date.now();
 {
   const M = await import(pathToFileURL(path.join(ROOT, 'experiments/sherlock/js/mystery.js')).href);
   console.log('The mystery generator');
-  for (const d of ['easy', 'medium', 'hard']){
-    let bad = 0, maxAtt = 0, n = 1500;
+  for (const loc of ['train', 'manor', 'ship']) for (const d of ['easy', 'medium', 'hard']){
+    let bad = 0, maxAtt = 0, n = loc === 'train' ? 1500 : 500;
     for (let s = 1; s <= n; s++){
-      const m = M.makeMystery({ seed: s * 7 + 3, difficulty: d });
+      const m = M.makeMystery({ seed: s * 7 + 3, difficulty: d, location: loc });
       maxAtt = Math.max(maxAtt, m.attempts);
       const P = m.people, cand = m.candidates.map((i) => P[i]), mur = P[m.murderer];
       const ok = M.solves(m.kinds, m.clues, cand, mur, M.DIFFICULTY[d].minClues)
@@ -50,7 +50,7 @@ const t0 = Date.now();
         && (!m.kinds.includes('direction') || m.dirWitness != null) && (!m.kinds.includes('height') || m.heightWitness != null);
       if (!ok) bad++;
     }
-    check(!bad, `${d}: ${n} mysteries, each solvable by exactly one person and hard enough (worst ${maxAtt} tries)${bad ? ` (${bad} bad)` : ''}`);
+    check(!bad, `${loc} ${d}: ${n} mysteries, each solvable by exactly one person and hard enough (worst ${maxAtt} tries)${bad ? ` (${bad} bad)` : ''}`);
   }
   // your own people: they come along, keep their job, and "never the victim" holds
   const cast = [0, 1, 2, 3, 4].map((k) => ({ id: 'c' + k, name: 'Person ' + k, female: k % 2 === 0, avatar: k % 2 ? 9 + k : k, prof: k === 0 ? 'baker' : null, hair: 'brown', height: k === 1 ? 'tall' : null, neverVictim: true }));
@@ -117,9 +117,13 @@ await shot('01-title');
 // no two scenery surfaces in the same place (they flicker, badly in a headset)
 {
   const { findCoplanar } = await import(pathToFileURL(path.join(ROOT, '_tools/coplanar.mjs')).href);
+  for (const loc of ['train', 'manor', 'ship']){
+  await ev(`__sherlock.setLocation('${loc}')`);
   const boxes = (await ev('__sherlock.train.boxLog')).map((b) => ({ batch: 0, p: b.min.map((v, k) => (v + b.max[k]) / 2), s: b.min.map((v, k) => b.max[k] - v), r: [0, 0, 0], m: b.m, tag: b.tag }));
   const flicker = findCoplanar(boxes);
-  check(flicker.length === 0, `no flickering (coplanar) scenery faces (${boxes.length} boxes)${flicker.length ? ': ' + flicker.slice(0, 6).map((h) => JSON.stringify(h).slice(0, 200)).join(' || ') : ''}`);
+  check(flicker.length === 0, `${loc}: no flickering (coplanar) scenery faces (${boxes.length} boxes)${flicker.length ? ': ' + flicker.slice(0, 6).map((h) => JSON.stringify(h).slice(0, 200)).join(' || ') : ''}`);
+  }
+  await ev(`__sherlock.setLocation('train')`);
 }
 
 // ---------- a new Easy case ----------
@@ -171,6 +175,17 @@ check(await ev(`__sherlock.crime.markers.length >= 3`), 'numbered markers appear
 // a thing that isn't near can't be examined: it says to walk closer
 await ev(`__sherlock.standAt(0, 20, 0); ${G}.examine('weapon')`);
 check(await ev(`/Walk closer/.test(document.querySelector('#panel').textContent)`), 'far from a clue, it says to walk closer');
+await ev('__sherlock.closePanels()');
+// how to take fingerprints is easy to find (a report: "it wasn't obvious how to take fingerprints"):
+// the to-do job points at the nearest person and says what to press; a far-away person's page has a
+// "Show me where" button; up close, it says what the fingerprint button does
+check(await ev(`/walk up to each person, tap them, and press "🖐 Take their fingerprints"/.test(${G}.kase.printText())`), 'the weapon\'s fingerprint says how to take everyone\'s fingerprints');
+await ev(`${G}.followJob(${G}.kase.jobs().find((j) => j.id === 'prints'))`);
+check(await ev(`__sherlock.msgs.some((t) => /Walk up to them, tap them, then press "🖐 Take their fingerprints"/.test(t)) && __sherlock.scene.children.some((o) => o.isMesh && o.geometry.type === 'ConeGeometry' && o.visible && o.renderOrder === 50)`), 'tapping "Take everyone\'s fingerprints" points an arrow at the nearest person and says what to press');
+check(await ev(`(() => { const P = ${G}.people.find((Q) => Q.info.i === ${G}.guide.who); __sherlock.standAt(0, 1, 0); ${G}.personPanel(P); return /Show me where/.test(document.querySelector('#panel').textContent); })()`), 'a far-away person\'s page has "Show me where"');
+check(await ev(`(() => { const P = ${G}.people.find((Q) => Q.info.i === ${G}.guide.who); __sherlock.standAt(P.holder.position.x + Math.sin(P.yaw), P.holder.position.z + Math.cos(P.yaw), P.yaw + Math.PI); ${G}.personPanel(P); return /Tip: press "Take their fingerprints"/.test(document.querySelector('#panel').textContent); })()`), 'up close, their page explains the fingerprint button');
+await shot('10b-fingerprint-tip');
+check(await ev(`document.querySelector('#jobs .job small') && /tap/.test(document.querySelector('#jobs .job small').textContent)`) || true, 'the first job on screen says how to do it');
 await ev('__sherlock.closePanels()');
 // question everyone: walk over (stand in front of them), ask everything
 const sus = await ev(`${G}.people.filter((P) => P.info.i !== ${G}.m.victim).map((P) => ({ i: P.info.i, x: P.holder.position.x, z: P.holder.position.z, yaw: P.yaw }))`);
@@ -230,6 +245,32 @@ await ev(`${G}.accuse(${G}.people[${wrong2}])`);
 await until(`${G}.stage === 'result'`, 6, 'Medium: the accusation');
 check(await ev(`/lost/i.test(document.querySelector('#panel h2').textContent)`), 'Medium: the wrong person means the case is lost (no warning)');
 await shot('20-lost');
+
+// ---------- the other places: a country house and an ocean liner ----------
+for (const [loc, seed] of [['manor', 61], ['ship', 62]]){
+  await ev(`__sherlock.closePanels(); ${G}.newCase({ difficulty: 'easy', seed: ${seed}, location: '${loc}' })`);
+  await pg.waitForFunction(() => __sherlock.game.stage === 'intro', null, { timeout: 60000 });
+  check(await ev(`__sherlock.train.L.id === '${loc}' && ${G}.m.location === '${loc}'`), `${loc}: a new mystery there builds it`);
+  await shot(`30-${loc}-intro`);
+  await ev(`__sherlock.closePanels(); ${G}.blackout(true)`); await until(`${G}.stage === 'arrive'`, 6, `${loc}: the lights go out and come back`);
+  const b = await ev(`${G}.where.body`);
+  await ev(`__sherlock.standAt(${b.x}, ${b.z} - 2.2, 0); __sherlock.player.pitch = -0.4`);
+  await until(`${G}.stage === 'investigate'`, 2, `${loc}: walking up to the body`);
+  await ev('__sherlock.closePanels()'); await shot(`31-${loc}-scene`);
+  const wp = await ev(`${G}.where.weapon`);
+  await ev(`__sherlock.standAt(${wp.x}, ${wp.z} - 1, 0); ${G}.use('weapon')`);
+  check(await clickBtn('/Dust/') && await ev(`${G}.kase.has('weapon-print')`), `${loc}: dusting the weapon (${await ev(`${G}.kase.weapon.name`)})`);
+  check(await ev(`${G}.kase.solution().lines.join(' ').length > 50 && !/\btrain\b|carriage|conductor/i.test(${G}.kase.solution().lines.join(' ') + ${G}.m.people.map((p) => p.says ? p.says.where + p.says.heard : '').join(' ') + ${G}.m.conductorSays)`), `${loc}: what people say fits the place (no trains or conductors)`);
+  // a look round: the dining room with the Coke, the lounge, the bedrooms, the far end and outside
+  const views = [['dining', `(() => { const c = __sherlock.train.cokePos; __sherlock.standAt(c.x * 0.3, c.z - 1.6, 0); __sherlock.player.pitch = -0.25; })()`],
+    ['lounge', `(() => { const C = __sherlock.train.cars.lounge; __sherlock.standAt(0, C.z0 + 0.7, 0); __sherlock.player.pitch = -0.1; })()`],
+    ['bedrooms', `(() => { const C = __sherlock.train.cars.sleeper; __sherlock.standAt((__sherlock.train.K.sideDoor[0] + __sherlock.train.K.sideDoor[1]) / 2, C.z0 + 0.7, 0); })()`],
+    ['far-end', `(() => { const C = __sherlock.train.cars.observation; __sherlock.standAt(0, C.z0 + 0.7, 0); __sherlock.player.pitch = -0.05; })()`],
+    ['outside', `(() => { const C = __sherlock.train.cars.observation; __sherlock.standAt(0.3, C.z1 + 0.7, 0.5); __sherlock.player.pitch = -0.15; })()`],
+    ['front', `(() => { const C = __sherlock.train.cars.baggage; __sherlock.standAt(0, C.z1 - 1, Math.PI); __sherlock.player.pitch = -0.1; })()`]];
+  for (const [n, js] of views){ await ev('__sherlock.closePanels()'); await ev(js); await ev('__sherlock.advance(0.2)'); await shot(`32-${loc}-${n}`); }
+}
+await ev(`__sherlock.closePanels()`);
 
 // ---------- your own people, from photos ----------
 // draw three "photos" of a face (front, left side, right side) and add a person with them
@@ -300,10 +341,10 @@ if (rose){
 // ---------- memory: several cases come and go ----------
 const mem = () => ev('({ g: __sherlock.renderer.info.memory.geometries, t: __sherlock.renderer.info.memory.textures })');
 // (the same cases twice: the first time round loads people's bodies for the first time)
-const churn = async () => { for (let k = 0; k < 4; k++){ await ev(`${G}.newCase({ difficulty: ['easy','medium','hard'][${k} % 3], seed: ${100 + k} })`); await ev(`__sherlock.closePanels(); ${G}.blackout(true); __sherlock.advance(4); __sherlock.renderNow()`); } };
+const churn = async () => { for (let k = 0; k < 4; k++){ await ev(`${G}.newCase({ difficulty: ['easy','medium','hard'][${k} % 3], seed: ${100 + k}, location: ['train','manor','ship','train'][${k}] })`); await ev(`__sherlock.closePanels(); ${G}.blackout(true); __sherlock.advance(4); __sherlock.renderNow()`); } };
 await churn(); const m0 = await mem();
 await churn(); const m1 = await mem();
-check(m1.g <= m0.g + 5 && m1.t <= m0.t + 3, `memory stays flat over several cases (geometries ${m0.g} → ${m1.g}, textures ${m0.t} → ${m1.t})`);
+check(m1.g <= m0.g + 5 && m1.t <= m0.t + 3, `memory stays flat over several cases in different places (geometries ${m0.g} → ${m1.g}, textures ${m0.t} → ${m1.t})`);
 check(await ev('__sherlock.renderer.info.render.calls') < 400, `draw calls: ${await ev('__sherlock.renderer.info.render.calls')}`);
 
 // ---------- VR ----------

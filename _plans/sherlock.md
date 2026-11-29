@@ -1,6 +1,6 @@
 # Sherlock
 
-A murder-mystery detective game on a night train. You're a famous detective travelling home on the
+A murder-mystery detective game, on a night train, in a country house or aboard an ocean liner (since 1.1). You're a famous detective travelling home on the
 Midnight Express on a stormy night. The lights go out; there is a crash and a scream; when the lights
 come back on, one of the passengers is lying dead. Nobody can get off until the morning. You examine
 the crime scene, take everyone's fingerprints, measure footprints, question the six suspects, and
@@ -191,3 +191,47 @@ victim on by default). What went wrong on the way and how it was fixed:
   of a window), the platform rails inside the end wall. All moved apart; the test checks the boxes.
 - **The accusation scene** used real-time timers, so it couldn't run faster in tests and ignored the
   game clock; it now runs on the game's own timeline.
+
+## Version 1.1: more places, and fingerprints made obvious
+
+The user asked for more locations, and said it wasn't obvious at first how to take fingerprints.
+
+**Three places** (`locations.js`), chosen when you start a new mystery ("Where?"):
+
+- **The Midnight Express**: the train, as before.
+- **Blackwood Manor**: an old country house cut off by a flood. Wider rooms (3.8 m) with 3 m ceilings, green
+  damask wallpaper over a wooden dado, tall windows, white door frames, rooms joined by plain doorways. The
+  motor garage (an old green car, the workbench), the kitchen, the dining room (the Coke), the drawing room
+  (a stone fireplace with a real glow, the piano, the bookcase), the bedroom corridor (seven bedrooms, the
+  linen cupboard whose brass cat doorstop can be the weapon), the conservatory (big windows, potted
+  plants) and the terrace under an awning. Outside: a lawn, hedges, dark trees, the floodwater and hills.
+  The butler instead of the conductor; the murderer is locked in the wine cellar, or escapes into the
+  storm.
+- **The SS Aurora**: an ocean liner. Cream riveted walls over teak, round brass portholes, steel-plate
+  floors between rooms. The engine room (pipes, machinery, the workbench), the galley, the dining saloon,
+  the lounge (a telescope stand), the cabin corridor, the promenade deck (big windows, life rings, the
+  lantern hook) and the open aft deck. Outside: a moving sea far below and the ship's white hull. The
+  captain; the brig, or a lifeboat.
+
+All three share one plan: six places in a row, so the mystery generator, the scene spots and everyone's
+places work the same everywhere, and only the words and the look change. Each place has its own room
+names, what people were doing there, its weapons (with where they belong: a fire poker, a brass doorstop,
+a telescope, a ship's lantern as well as the train's), the spills, the direction words ("towards the
+bow", "towards the east end of the house"), the staff member, and how the story starts and ends. The
+building (`train.js`) takes a look: sizes, materials, windows, the joins between rooms, extra furniture
+and the outside. Switching places frees the old building (geometries, own materials) and builds the new
+one; the test checks memory stays flat across places. The save remembers the place (a 1.0 save is the
+train).
+
+**Fingerprints made obvious:**
+
+- When you reach the body, "How to investigate" now spells out each step, including: walk up to someone,
+  tap them (point and pull the trigger in VR), and press "Take their fingerprints".
+- The weapon's fingerprint says the same thing.
+- The first job on screen has a second line saying how ("Walk up to someone, tap them, press 🖐").
+  Tapping "Take everyone's fingerprints" now puts an arrow over the nearest person whose prints you still
+  need and says where they are and what to press (it used to open the notebook's list of people, where
+  you couldn't do anything). The same for shoes, questions and looking.
+- A person's page, when you're far away, has "📍 Show me where"; up close, before you've taken their
+  prints, a tip explains the button.
+- The test checks all of this (the report, written down so it can't come back).

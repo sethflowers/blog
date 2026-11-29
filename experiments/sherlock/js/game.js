@@ -3,7 +3,8 @@
 // Every panel is a description (ui.js) drawn on screen or on the VR notebook.
 import * as THREE from 'three';
 import { V } from './util.js';
-import { makeMystery, PROF, AVATARS, CAR_NAME, PATTERNS, SOLES, HEIGHTS, DIFFICULTY, placeCar } from './mystery.js';
+import { makeMystery, PROF, AVATARS, PATTERNS, SOLES, HEIGHTS, DIFFICULTY, placeCar } from './mystery.js';
+import { loc } from './locations.js';
 import { Case, first, placeName } from './case.js';
 import { Person, loadKinds } from './people.js';
 import { fingerprint, shoePrint } from './evidence.js';
@@ -31,12 +32,12 @@ export class Game {
   }
 
   // ---------- setting up a case ----------
-  async newCase({ difficulty = 'medium', useCast = false, seed } = {}){
+  async newCase({ difficulty = 'medium', useCast = false, seed, location = 'train' } = {}){
     const cast = useCast ? (await listCast()).filter((p) => p.photos && p.photos.front) : [];
     const info = cast.map(castInfo);
     seed = seed ?? (Math.floor(Math.random() * 1e9) + 1);
-    const m = makeMystery({ seed, difficulty, cast: info });
-    await this.setup(m, null, { seed, difficulty, cast: info });
+    const m = makeMystery({ seed, difficulty, cast: info, location });
+    await this.setup(m, null, { seed, difficulty, cast: info, location });
     this.startIntro();
     this.save();
   }
@@ -44,28 +45,30 @@ export class Game {
     let S; try { S = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { S = null; }
     if (!S || !S.seed) return false;
     S = upgrade(S);
-    const m = makeMystery({ seed: S.seed, difficulty: S.difficulty, cast: S.cast || [] });
+    const m = makeMystery({ seed: S.seed, difficulty: S.difficulty, cast: S.cast || [], location: S.location });
     await this.setup(m, S.case, S);
     if (S.player) this.app.standAt(S.player.x, S.player.z, S.player.yaw);
     if (this.kase.stage === 'intro') this.startIntro();
     else if (!this.kase.has('body')){ this.stage = 'arrive'; this.app.setPower(1); }
     else this.stage = 'investigate';
-    this.app.say(`Welcome back, Detective. Your case on the Midnight Express is still open (${DIFFICULTY[m.difficulty].name}).`);
+    this.app.say(`Welcome back, Detective. Your case at ${loc(m.location).name} is still open (${DIFFICULTY[m.difficulty].name}).`);
     return true;
   }
   hasSave(){ try { return !!JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return false; } }
   save(){
     if (!this.m || this.stage === 'result') return;
     const me = this.app.myPos();
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed: this.meta.seed, difficulty: this.meta.difficulty, cast: this.meta.cast, case: this.kase.save(), player: { x: me.x, z: me.z, yaw: this.app.myYaw() - Math.PI } })); } catch (e) { /* storage full: carry on */ }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, seed: this.meta.seed, difficulty: this.meta.difficulty, location: this.m.location, cast: this.meta.cast, case: this.kase.save(), player: { x: me.x, z: me.z, yaw: this.app.myYaw() - Math.PI } })); } catch (e) { /* storage full: carry on */ }
   }
   async setup(m, savedCase, meta){
     const app = this.app;
     this.teardown();
-    this.m = m; this.meta = { seed: meta.seed, difficulty: meta.difficulty, cast: meta.cast || [] };
+    this.m = m; this.L = loc(m.location); this.meta = { seed: meta.seed, difficulty: meta.difficulty, cast: meta.cast || [] };
+    await app.setLocation(m.location);
     this.kase = new Case(m, savedCase);
-    app.loadingMsg('Getting the passengers on board…', 0);
-    await loadKinds([...m.people.map((p) => p.avatar), m.conductorAvatar], (d, t) => app.loadingMsg('Getting the passengers on board…', t ? d / t : 1));
+    app.clearMsgs();
+    app.loadingMsg('Getting everyone ready…', 0);
+    await loadKinds([...m.people.map((p) => p.avatar), m.conductorAvatar], (d, t) => app.loadingMsg('Getting everyone ready…', t ? d / t : 1));
     // photo heads for your own people
     const cast = await listCast();
     const heads = {};
@@ -77,7 +80,7 @@ export class Game {
       P.proxy.visible = false; P.proxy.userData.item = 'person:' + p.i; P.holder.add(P.proxy);
       return P;
     });
-    this.conductor = new Person({ avatar: m.conductorAvatar, heightBand: 'medium', hat: 'conductor' });
+    this.conductor = new Person({ avatar: m.conductorAvatar, heightBand: 'medium', hat: this.L.staff.hat });
     app.train.group.add(this.conductor.holder);
     this.conductor.proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 8).translate(0, 0.85, 0), new THREE.MeshBasicMaterial()); this.conductor.proxy.visible = false; this.conductor.proxy.userData.item = 'conductor'; this.conductor.holder.add(this.conductor.proxy);
     // everyone where they were when the lights went out (and stay there)
@@ -168,15 +171,14 @@ export class Game {
     app.setPower(1); app.refreshHUD();
     const st = app.train.playerStart; app.standAt(st.x, st.z, st.yaw);
     this.people[m.victim].proxy.userData.item = 'person:' + m.victim;
-    app.showPanel({ title: '🚂 The Midnight Express', modal: true, sections: [
-      { text: `A wild, stormy night in the mountains. You are a famous detective, on your way home on the Midnight Express.\n\nDinner is over, and the other passengers have gone off around the train. You're in the dining car with the conductor, and an ice-cold Coke.` },
-      { text: `Six other passengers are on board tonight, and one more: ${m.people[m.victim].name}, the ${PROF[m.people[m.victim].prof].name.toLowerCase()}, who talked about money all through dinner.` },
+    app.showPanel({ title: `${this.L.icon} ${this.L.name}`, modal: true, sections: [
+      { text: this.L.intro(`${m.people[m.victim].name}, the ${PROF[m.people[m.victim].prof].name.toLowerCase()}`) },
       { buttons: [{ label: 'Continue ▶', kind: 'primary', go: () => { app.closePanels(); this.blackout(); } }, { label: 'Skip the story', go: () => { app.closePanels(); this.blackout(true); } }] },
     ] });
   }
   // the lights flicker, go out... a crash, a scream... and come back on
   blackout(quick = false){
-    const app = this.app, sc = CAR_NAME[this.m.scene];
+    const app = this.app, sc = this.L.rooms[this.m.scene];
     this.stage = 'dark';
     const T = quick ? 0.25 : 1;
     const at = (t, f) => this.timeline.push({ t: t * T, f });
@@ -193,7 +195,7 @@ export class Game {
     at(9.0, () => { app.setPower(0.4); sfx.powerUp(); });
     at(9.3, () => { app.setPower(1); this.stage = 'arrive'; this.kase.stage = 'arrive';
       app.clearMsgs(); app.pointAt(this.items.find((x) => x.id === 'body').pos, 1e9);
-      app.say(`Conductor: "That scream came from the ${sc}! Quick, Detective, follow me... no, you go first!"`, 'good');
+      app.say(`${this.L.staff.title}: "That scream came from the ${sc}! Quick, Detective, follow me... no, you go first!"`, 'good');
       this.conductor.gesture('agree');
       this.save(); app.refreshHUD(); });
   }
@@ -205,8 +207,11 @@ export class Game {
     this.refreshSparkles();
     app.showPanel({ title: `Oh no! ${V0.name}!`, portrait: this.portraits[this.m.victim], sections: [
       { text: this.kase.bodyText() },
-      { text: `The conductor arrives, out of breath: "Nobody can get off until we reach Kingsbridge in the morning. I've asked everyone to stay exactly where they were when the lights went out. Please, Detective, find out who did this!"`, quote: true },
-      { heading: 'How to investigate', text: app.isVR() ? 'Point at things and people and pull the trigger to examine them. Your notebook (left hand) has a list of things to do. When you know who did it, accuse them!' : 'Tap things and people to examine them (or use the button at the bottom right). Your notebook has a list of things to do. When you know who did it, accuse them!' },
+      { text: `${this.L.staff.title} arrives, out of breath: "${this.L.wait} I've asked everyone to stay exactly where they were when the lights went out. Please, Detective, find out who did this!"`, quote: true },
+      { heading: 'How to investigate', text: (app.isVR() ? '👉 Point at things and people and pull the trigger to examine them.' : '👆 Tap things and people to examine them (or press the big button at the bottom right).') +
+        '\n\n🔍 Look closely at the body. Dust the weapon for fingerprints 🖌 and measure the footprints 📏.' +
+        '\n\n🖐 To take someone\'s fingerprints: walk up to them, ' + (app.isVR() ? 'point at them and pull the trigger' : 'tap them') + ', and press "Take their fingerprints". Do the same to look at their shoes 👟 and to ask them questions 💬.' +
+        '\n\n📓 Your notebook has a list of things to do, and compares the prints for you. When you know who did it, accuse them! 👉' },
       { buttons: [{ label: '🔍 Start investigating', kind: 'primary', go: () => this.examine('body') }] },
     ] });
     this.save(); app.refreshHUD();
@@ -264,7 +269,7 @@ export class Game {
       spec = { title: it.name, sections: [...s, ...far, { buttons: b }] };
     } else if (id === 'foot' || id === 'puddle'){
       const c = m.clues.foot;
-      const s = [{ text: `${m.medium[0].toUpperCase() + m.medium.slice(1)} on the floor, and footprints leading away from it towards the ${k.dirOfPrints()} of the train.` }];
+      const s = [{ text: `${m.medium[0].toUpperCase() + m.medium.slice(1)} on the floor, and footprints leading away from it towards ${this.L.dir[k.dirOfPrints()]}.` }];
       if (done('foot')) s.push({ heading: '📏 Measured', text: k.footText(), images: [{ canvas: shoePrint(c.show === 'size' ? 'smooth' : c.sole, c.show === 'sole' ? 0 : c.size, { ink: c.show === 'size' ? '#9a8a7a' : '#3a2a1a' }), label: c.show === 'size' ? 'too smudged' : SOLES[c.sole] }] });
       const b = done('foot') ? [{ label: '📓 Compare shoes', kind: 'primary', go: () => this.compareShoes() }] : [act('📏 Measure the footprints', 'foot')];
       spec = { title: 'The footprints', sections: [...s, ...far, { buttons: b }] };
@@ -289,7 +294,7 @@ export class Game {
       b.push({ label: '🥤 Have a sip', disabled: !close(), go: () => { sfx.note(); app.say('Mmm, ice cold! Very refreshing. It doesn\'t solve the mystery, though.', 'good'); } });
       spec = { title: '🥤 A bottle of Coke', sections: [...s, ...far, { buttons: b }] };
     } else {
-      // the train's own things: tell you something if they're where the weapon came from
+      // the building's own things: tell you something if they're where the weapon came from
       const homeHit = it.home && it.home.split(' ').includes(m.weapon);
       const text = homeHit ? it.text : it.plain || it.text;
       spec = { title: it.name, sections: [{ text }, { buttons: [] }] };
@@ -303,7 +308,7 @@ export class Game {
     if (p.i === m.victim && this.stage !== 'intro') return this.examine('body');
     const close = this.near(P.holder.position) || this.stage === 'gather';
     const s = [];
-    s.push({ text: `${PROF[p.prof].icon} ${PROF[p.prof].name}${p.cast ? ' · one of your people' : ''}. Travelling in cabin ${p.cabin}.` });
+    s.push({ text: `${PROF[p.prof].icon} ${PROF[p.prof].name}${p.cast ? ' · one of your people' : ''}. Staying in ${this.L.bedroom} ${p.cabin}.` });
     const said = [];
     if (k.has(`p${p.i}-where`)) said.push({ heading: '💬 When the lights went out', text: `"${p.says.where}"`, quote: true });
     if (k.has(`p${p.i}-heard`)) said.push({ heading: '💬 What they heard', text: `"${p.says.heard}"`, quote: true });
@@ -314,7 +319,8 @@ export class Game {
     if (k.has(`p${p.i}-shoes`)) imgs.push({ canvas: shoePrint(p.sole, p.shoe), label: SOLES[p.sole] });
     if (imgs.length) s.push({ heading: '🖐 👟 Fingerprints and shoes', images: imgs });
     if (k.has(`p${p.i}-look`)) s.push({ heading: '👀 Looking carefully', text: k.lookText(p) });
-    if (!close) s.push({ text: `${first(p)} is in ${placeName(p.place)}. Walk over to them to ask questions.` });
+    if (!close) s.push({ text: `${first(p)} is in ${placeName(p.place, this.L)}. Walk over to them to ask questions, take their fingerprints or look at their shoes.` }, { buttons: [{ label: '📍 Show me where', go: () => { app.closePanels(); app.pointAt(P.holder.position); app.say(`${first(p)} is in ${placeName(p.place, this.L)}: follow the arrow.`); } }] });
+    else if (!k.has(`p${p.i}-prints`)) s.push({ text: '🖐 Tip: press "Take their fingerprints" to roll their fingers on your ink pad. Their prints go into your notebook, ready to compare.' });
     const ask = (label, fact, gesture) => ({ label, disabled: !close, kind: k.has(fact) ? '' : 'primary', go: () => { if (k.learn(fact)){ sfx.note(); this.save(); } P.gesture(typeof gesture === 'function' ? gesture() : gesture); this.personPanel(P); app.refreshHUD(); } });
     const b = [
       ask('💬 Where were you when the lights went out?', `p${p.i}-where`, 'agree'),
@@ -330,11 +336,11 @@ export class Game {
   conductorPanel(){
     const app = this.app, k = this.kase;
     const close = this.near(this.conductor.holder.position);
-    const s = [{ text: 'The conductor: in charge of the train and its passengers.' }];
+    const s = [{ text: `${this.L.staff.title}: ${this.L.staff.who}.` }];
     if (k.has('conductor')) s.push({ heading: '💬 During the blackout', text: `"${this.m.conductorSays}"`, quote: true });
     const next = k.jobs()[0];
     s.push({ heading: '💡 A hint', text: `"${hint(next)}"`, quote: true });
-    app.showPanel({ title: '🎩 The conductor', portrait: this.conductor.portraitC, sections: [...s, { buttons: [
+    app.showPanel({ title: `${this.L.staff.icon} ${this.L.staff.title}`, portrait: this.conductor.portraitC, sections: [...s, { buttons: [
       { label: '💬 What happened during the blackout?', kind: k.has('conductor') ? '' : 'primary', disabled: !close, go: () => { if (k.learn('conductor')){ sfx.note(); this.save(); } this.conductor.gesture('agree'); this.conductorPanel(); app.refreshHUD(); } },
       { label: '👉 I know who did it!', go: () => this.accusePanel() },
     ] }] });
@@ -367,18 +373,18 @@ export class Game {
       sections.push({ rows: this.people.filter((P) => P.info.i !== m.victim).map((P) => {
         const p = P.info, bits = [];
         bits.push(`${PROF[p.prof].name}`);
-        bits.push(k.has(`p${p.i}-where`) ? `was in ${placeName(p.place)}${p.with != null ? ' with ' + first(m.people[p.with]) : ''}` : 'not asked yet');
+        bits.push(k.has(`p${p.i}-where`) ? `was in ${placeName(p.place, this.L)}${p.with != null ? ' with ' + first(m.people[p.with]) : ''}` : 'not asked yet');
         if (k.has(`p${p.i}-prints`)) bits.push(`prints: ${PATTERNS[p.pattern].replace(/^an? /, '')}`);
         if (k.has(`p${p.i}-shoes`)) bits.push(`${SOLES[p.sole]}, size ${p.shoe}`);
         if (k.has(`p${p.i}-look`)) bits.push(`${p.hair} hair, ${p.coat} clothes, ${HEIGHTS[p.heightBand]}`);
         return { icon: this.portraits[p.i], title: p.name + (k.crossed.has(p.i) ? ' ✗' : ''), sub: bits.join(' · '), struck: k.crossed.has(p.i), go: () => this.personPanel(P) };
       }) });
-      sections.push({ rows: [{ icon: this.conductor.portraitC, title: 'The conductor', sub: k.has('conductor') ? 'told you about the blackout' : 'not asked yet', go: () => this.conductorPanel() }] });
+      sections.push({ rows: [{ icon: this.conductor.portraitC, title: this.L.staff.title, sub: k.has('conductor') ? 'told you about the blackout' : 'not asked yet', go: () => this.conductorPanel() }] });
     } else {
       sections.push({ text: m.difficulty === 'hard' ? 'Cross off the people who can\'t have done it. Tap a face to cross it off (or put it back).' : 'Cross off the people who can\'t have done it. Tap a face to cross it off (or put it back). What you know about each person is underneath.' });
       sections.push({ grid: this.people.filter((P) => P.info.i !== m.victim).map((P) => {
         const p = P.info, r = k.reasons(p);
-        const sub = m.difficulty === 'easy' ? (r.out.length ? '✗ ' + r.out[0] : r.fits.length ? '✓ fits ' + r.fits.length : '') : m.difficulty === 'medium' ? (r.out.find((t) => t.startsWith('was with') || t.startsWith('the conductor')) ? '✗ has an alibi' : '') : '';
+        const sub = m.difficulty === 'easy' ? (r.out.length ? '✗ ' + r.out[0] : r.fits.length ? '✓ fits ' + r.fits.length : '') : m.difficulty === 'medium' ? (r.out.find((t) => t.startsWith('was with') || t.startsWith(this.L.staff.name)) ? '✗ has an alibi' : '') : '';
         return { label: first(p), sub, icon: this.portraits[p.i], struck: k.crossed.has(p.i), on: false, go: () => { k.crossed.has(p.i) ? k.crossed.delete(p.i) : k.crossed.add(p.i); sfx.click(); this.save(); this.notebook('suspects'); } };
       }), cols: 3, cellH: 220 });
       sections.push({ buttons: [{ label: '👉 Accuse someone', kind: 'danger', go: () => this.accusePanel() }] });
@@ -388,10 +394,22 @@ export class Game {
   followJob(j){
     const app = this.app;
     if (j.target === 'accuse') return this.accusePanel();
-    if (j.target === 'conductor'){ app.closePanels(); app.say('The conductor is in the dining car, by the bar.'); app.pointAt(this.conductor.holder.position); return; }
-    if (j.target === 'person'){ this.notebook('people'); return; }
+    if (j.target === 'conductor'){ app.closePanels(); app.say(`${this.L.staff.title} is in the ${this.L.rooms.dining}, by the bar.`); app.pointAt(this.conductor.holder.position); return; }
+    if (j.target === 'person'){
+      // the nearest person you still need this from: an arrow over them, and what to do when you get there
+      const need = { talk: ['where', 'heard'], prints: ['prints'], shoes: ['shoes'], look: ['look'] }[j.id] || ['where'];
+      const me = app.myPos();
+      const P = this.people.filter((Q) => Q.info.i !== this.m.victim && need.some((f) => !this.kase.has(`p${Q.info.i}-${f}`))).sort((a, b) => a.holder.position.distanceTo(me) - b.holder.position.distanceTo(me))[0];
+      if (!P){ this.notebook('people'); return; }
+      const what = { talk: 'ask where they were and what they heard 💬', prints: 'press "🖐 Take their fingerprints"', shoes: 'press "👟 Look at their shoes"', look: 'press "👀 Look at them carefully"' }[j.id] || 'ask them some questions';
+      app.closePanels();
+      app.say(`${P.info.name} is in ${placeName(P.info.place, this.L)}. Walk up to them, ${app.isVR() ? 'point at them and pull the trigger' : 'tap them'}, then ${what}.`, 'good');
+      app.pointAt(P.holder.position);
+      this.guide = { id: j.id, who: P.info.i };
+      return;
+    }
     const it = this.item(j.target === 'foot' ? 'foot' : j.target); if (!it) return;
-    app.closePanels(); app.say(`${it.name} is in the ${CAR_NAME[this.m.scene]}.`); app.pointAt(it.pos);
+    app.closePanels(); app.say(`${it.name} is in the ${this.L.rooms[this.m.scene]}.`); app.pointAt(it.pos);
   }
   comparePrints(target){
     const k = this.kase, list = k.printCompare(target), known = list.length, total = k.suspects.length;
@@ -426,7 +444,7 @@ export class Game {
   confirmAccuse(P){
     const p = P.info;
     this.app.showPanel({ title: `Accuse ${p.name}?`, portrait: this.portraits[p.i], sections: [
-      { text: `Everyone will gather in the lounge car, and you'll tell them: "It was ${first(p)}!"${this.kase.warnings > 0 ? '' : ' If you\'re wrong, the real murderer gets away and the case is lost.'}` },
+      { text: `Everyone will gather in the ${this.L.rooms.lounge}, and you'll tell them: "It was ${first(p)}!"${this.kase.warnings > 0 ? '' : ' If you\'re wrong, the real murderer gets away and the case is lost.'}` },
       { buttons: [{ label: `👉 It was ${first(p)}!`, kind: 'danger', go: () => this.accuse(P) }, { label: '◀ Not yet', go: () => this.accusePanel() }] },
     ] });
   }
@@ -470,10 +488,10 @@ export class Game {
     else { sfx.lose(); }
     const rank = k.rank(right);
     const sections = right ? [
-      { text: `"It was you, ${first(M)}!"\n\n${first(M)} goes pale. "How... how did you know?" The conductor takes ${first(M)} to the baggage car to wait for the police at Kingsbridge.`, quote: true },
+      { text: `"It was you, ${first(M)}!"\n\n${first(M)} goes pale. "How... how did you know?" ${this.L.taken(first(M))}`, quote: true },
       { heading: '🏆 Case solved!', text: `Rank: ${rank} · ${DIFFICULTY[m.difficulty].name} · ${fmtTime(k.time)}` },
     ] : [
-      { text: `"It was you, ${first(P.info)}!"\n\n"Me?" says ${first(P.info)}. "But I didn't do anything!" And while everyone is looking at ${first(P.info)}, ${M.name} quietly slips off the back of the train as it slows for a bend...`, quote: true },
+      { text: `"It was you, ${first(P.info)}!"\n\n"Me?" says ${first(P.info)}. "But I didn't do anything!" And while everyone is looking at ${first(P.info)}, ${this.L.escape(M.name)}`, quote: true },
       { heading: '❌ The murderer got away!', text: `It was ${M.name}, the ${PROF[M.prof].name.toLowerCase()}. ${k.whyNot(P.info)}` },
     ];
     sections.push({ heading: '🔎 What really happened', text: sol.lines.join('\n\n') });
@@ -489,17 +507,17 @@ export function fmtTime(s){ s = Math.floor(s); return `${Math.floor(s / 60)}:${S
 function hint(j){
   if (!j) return '';
   return {
-    go: 'Walk through the train to find out what happened. Follow the signs over the doors.',
+    go: 'Follow the arrow, and the signs over the doors, to find out what happened.',
     'body-look': 'Look for traces of the murderer on the victim\'s clothes.',
     note: 'Was the victim carrying anything that shows who had a reason to do it?',
     weapon: 'Whoever held the weapon may have left fingerprints on it.',
     foot: 'Someone stepped in the spill. Measure their footprints.',
     fibre: 'Look around the door they ran out through.',
     talk: 'Ask everyone where they were when the lights went out, and what they heard. People who were together can vouch for each other.',
-    prints: 'Take everyone\'s fingerprints, then compare them with the one on the weapon.',
-    shoes: 'Look at everyone\'s shoes and compare them with the footprints.',
+    prints: 'Walk up to each person, tap them, and press "🖐 Take their fingerprints". Then compare them with the one on the weapon, in your notebook.',
+    shoes: 'Walk up to each person, tap them, and press "👟 Look at their shoes". Then compare them with the footprints.',
     look: 'Look at everyone carefully: their hair, their clothes, how tall they are.',
-    conductor: 'The conductor is in the dining car. They might know something.',
+    conductor: 'They\'re by the bar in the dining room. They might know something.',
     accuse: 'Cross off everyone who can\'t have done it. Who is left?',
   }[j.id] || '';
 }
@@ -507,6 +525,7 @@ void AVATARS; void placeCar;
 // fill in whatever an older save lacks (none yet: this is the first version of the save)
 function upgrade(S){
   if (!S.v) S.v = 1;
+  if (!S.location) S.location = 'train';     // (1.0 only had the train)
   if (!S.cast) S.cast = [];
   return S;
 }

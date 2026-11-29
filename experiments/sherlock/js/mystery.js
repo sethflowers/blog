@@ -11,6 +11,8 @@
 //  4. a solver checks that putting all the clues together leaves only the murderer, and (on Medium and
 //     Hard) that no single clue, or pair of clues, gives it away on its own. If not, it tries again.
 
+import { loc } from './locations.js';
+
 export function rng(seed){
   let s = (seed >>> 0) || 1;
   return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -113,17 +115,18 @@ export const DIFFICULTY = {
 
 // ---------------------------------------------------------------------------------------------
 // make a mystery. cast: your own people ({ id, name, female, avatar, prof, hair, height, neverVictim })
-export function makeMystery({ seed = 1, difficulty = 'medium', cast = [] } = {}){
+export function makeMystery({ seed = 1, difficulty = 'medium', cast = [], location = 'train' } = {}){
+  const L = loc(location);
   const D = DIFFICULTY[difficulty] || DIFFICULTY.medium;
   const R = rng(seed);
   for (let attempt = 0; attempt < 400; attempt++){
-    const m = attemptMystery(R, D, difficulty, cast);
+    const m = attemptMystery(R, D, difficulty, cast, L);
     if (m){ m.seed = seed; m.attempts = attempt + 1; return m; }
   }
   throw new Error('Could not make a mystery');
 }
 
-function attemptMystery(R, D, difficulty, cast){
+function attemptMystery(R, D, difficulty, cast, L){
   const pick = (a) => a[Math.floor(R() * a.length)];
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const between = (a, b) => a + Math.floor(R() * (b - a + 1));
@@ -149,7 +152,8 @@ function attemptMystery(R, D, difficulty, cast){
   const murderer = suspects[0];
   const innocents = suspects.slice(1);
   const scene = pick(SCENES);
-  const weapon = pick(WEAPONS.filter((w) => w.home === scene || R() < 0.3));
+  const wl = L.weapons.filter((w) => w.home === scene || R() < 0.3);
+  const weapon = pick(wl.length ? wl : L.weapons);
   const pairs = [], confirmed = [];
   for (let k = 0; k < D.pairs; k++) pairs.push([innocents[2 * k], innocents[2 * k + 1]]);
   for (let k = 0; k < D.conductor; k++) confirmed.push(innocents[2 * D.pairs + k]);
@@ -298,30 +302,28 @@ function attemptMystery(R, D, difficulty, cast){
   for (const p of suspects){
     const o = p.with != null ? people[p.with] : null;
     p.says = {};
-    if (p.place.startsWith('cabin')) p.says.where = `I was in my cabin, number ${p.cabin}, ${pick(ACTIVITY)}. I was on my own.`;
-    else if (o) p.says.where = 'I was ' + PAIR_DOING[p.place].replace('{o}', o.name) + `. Ask ${o.name.split(' ')[0]}!`;
-    else p.says.where = 'I was ' + ALONE_DOING[p.place] + '.';
+    if (p.place.startsWith('cabin')) p.says.where = `I was in my ${L.bedroom}, number ${p.cabin}, ${pick(ACTIVITY)}. I was on my own.`;
+    else if (o) p.says.where = 'I was ' + L.pairDoing[p.place].replace('{o}', o.name) + `. Ask ${o.name.split(' ')[0]}!`;
+    else p.says.where = 'I was ' + L.aloneDoing[p.place] + '.';
     const lines = [];
     const near = Math.abs(carOf(p.place) - sc) <= 1;
-    lines.push(near ? `I heard a crash from the ${CAR_NAME[scene]}, and a scream.` : 'I heard a scream, somewhere down the train.');
-    if (p === dirWitness) lines.push(`Then I heard quick footsteps hurrying away towards the ${dir} of the train.`);
+    lines.push(near ? `I heard a crash from the ${L.rooms[scene]}, and a scream.` : 'I heard a scream, somewhere far away.');
+    if (p === dirWitness) lines.push(`Then I heard quick footsteps hurrying away towards ${L.dir[dir]}.`);
     if (p === heightWitness) lines.push(`In a flash of lightning I saw someone hurry past the window. I couldn't see their face, but they were ${HEIGHTS[murderer.heightBand]}.`);
-    if (p.visited === 'door') lines.push(`Before dinner I went into the ${CAR_NAME[scene]} to fetch my ${pick(['scarf', 'glasses', 'book', 'gloves'])}.`);
-    if (p.visited === 'glass') lines.push(`Before dinner I had a drink with ${victim.name.split(' ')[0]} in the ${CAR_NAME[scene]}.`);
-    if (lines.length === 1) lines.push(p === murderer ? 'Nothing else. Nothing at all!' : 'Apart from that, only the storm and the rattle of the wheels.');
+    if (p.visited === 'door') lines.push(`Before dinner I went into the ${L.rooms[scene]} to fetch my ${pick(['scarf', 'glasses', 'book', 'gloves'])}.`);
+    if (p.visited === 'glass') lines.push(`Before dinner I had a drink with ${victim.name.split(' ')[0]} in the ${L.rooms[scene]}.`);
+    if (lines.length === 1) lines.push(p === murderer ? 'Nothing else. Nothing at all!' : `Apart from that, only ${L.sounds}.`);
     p.says.heard = lines.join(' ');
     p.says.victim = p.motive ? MOTIVES.find((m) => m.id === p.motive).says : pick(NO_MOTIVE);
   }
-  const conductorSays = confirmed.length
-    ? `When the lights went out I took my torch and walked through the sleeping car. I heard ${confirmed.map((p) => `${p.name} in cabin ${p.cabin}`).join(' and ')}, so I know they were in there the whole time.`
-    : 'When the lights went out I stayed here in the dining car with you, Detective. I couldn\'t see a thing!';
+  const conductorSays = L.staffDark(confirmed.map((p) => `${p.name} in ${L.bedroom} ${p.cabin}`).join(' and '));
   const victimNote = shuffle(people.filter((p) => p.motive)).map((p) => MOTIVES.find((m) => m.id === p.motive).note(p.name));
   for (const p of people){ delete p.fixedProf; delete p.fixedHeight; }
   return {
     difficulty, people, victim: victim.i, murderer: murderer.i, scene, weapon: weapon.id, clues, kinds,
     candidates: candidates.map((p) => p.i), pairs: pairs.map(([a, b]) => [a.i, b.i]), confirmed: confirmed.map((p) => p.i),
     dirWitness: dirWitness ? dirWitness.i : null, heightWitness: heightWitness ? heightWitness.i : null,
-    herrings, cokePrints, conductorAvatar, conductorSays, victimNote, medium: MEDIUM[scene],
+    herrings, cokePrints, conductorAvatar, conductorSays, victimNote, medium: L.medium[scene], location: L.id,
     time: `${9 + Math.floor(R() * 2)}:${String(10 + Math.floor(R() * 49)).padStart(2, '0')}`,
   };
 }

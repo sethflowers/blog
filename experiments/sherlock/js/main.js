@@ -5,12 +5,13 @@
 //    left hand; point at things with the right controller and pull the trigger.
 import * as THREE from 'three';
 import { V, clamp, angleDiff, textCanvas, roundRect, wrapText } from './util.js';
-import { Train, HW } from './train.js';
+import { Train } from './train.js';
 import { Scene3D } from './evidence.js';
 import { Game, SAVE_KEY, fmtTime } from './game.js';
 import { ScreenPanel, Tablet } from './ui.js';
 import { CastEditor, listCast } from './cast.js';
-import { DIFFICULTY, CAR_NAME } from './mystery.js';
+import { DIFFICULTY } from './mystery.js';
+import { LOCATIONS, LOCATION_IDS } from './locations.js';
 import { startAudio, sfx, outdoors } from './audio.js';
 
 // let the loading screen say "Building the train…" (and draw it) before the world is built
@@ -36,7 +37,7 @@ const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerH
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 
 // ---------- the train and the game ----------
-const train = new Train(scene);
+let train = new Train(scene, 'train');
 const crime = new Scene3D(train);
 const panel = new ScreenPanel();
 const tablet = new Tablet();
@@ -61,16 +62,28 @@ arrow.renderOrder = 50; arrow.visible = false; scene.add(arrow);
 let arrowT = 0;
 
 const app = {
-  scene, renderer, camera, train, crime,
+  scene, renderer, camera, crime, get train(){ return train; },
   isVR: () => mode === 'vr',
   say, showPanel, closePanels, refreshHUD: () => { hudT = 0; refreshTablet(); },
   myPos: () => (mode === 'vr' ? V(headPos.x, 0, headPos.z) : V(player.pos.x, 0, player.pos.z)),
   myYaw: () => (mode === 'vr' ? headYaw() : player.yaw),
-  standAt, setPower, fade, loadingMsg, pointAt, clearMsgs, toTitle, newCasePanel,
+  standAt, setPower, fade, loadingMsg, pointAt, clearMsgs, toTitle, newCasePanel, setLocation,
 };
 const game = new Game(app);
 
 function setPower(v){ train.setPower(v); }
+// build the place a mystery happens in (the train, the manor, the ship), freeing the old one
+async function setLocation(id){
+  if (train.L.id === id) return;
+  loadingMsg('Building ' + LOCATIONS[id].name + '…');
+  await new Promise((r) => setTimeout(r, 30));
+  const power = train.power;
+  train.dispose();
+  train = new Train(scene, id);
+  crime.train = train; train.group.add(crime.group);
+  train.setPower(power ?? 1);
+  loadingMsg(null);
+}
 function pointAt(p, t = 12){ arrow.position.set(p.x, 1.3, p.z); arrow.visible = true; arrowT = t; }
 function clearMsgs(){ msgs.length = 0; drawMsgs(); refreshTablet(); board.life = 0; }
 function fade(to, cb){ fadeTo = to; fadeCb = cb || null; fader.visible = true; }
@@ -115,12 +128,12 @@ function updateHUD(){
   const sig = list.map((j) => j.text).join('|');
   if (J.dataset.sig !== sig){
     J.dataset.sig = sig; J.innerHTML = '';
-    for (const j of list){ const b = document.createElement('button'); b.className = 'job' + (j.last ? ' last' : ''); b.textContent = j.text; b.onclick = () => { startAudio(); sfx.click(); game.followJob(j); }; J.appendChild(b); }
+    for (const [n, j] of list.entries()){ const b = document.createElement('button'); b.className = 'job' + (j.last ? ' last' : ''); b.textContent = j.text; if (j.how && n === 0){ const h = document.createElement('small'); h.textContent = j.how + ' · or tap here'; b.appendChild(h); } b.onclick = () => { startAudio(); sfx.click(); game.followJob(j); }; J.appendChild(b); }
   }
   const show = game.stage === 'investigate' || game.stage === 'arrive';
   $('topbtns').style.visibility = show ? 'visible' : 'hidden';
 }
-function whereAmI(){ const me = app.myPos(), c = train.carAt(me.z); if (!c) return 'Between the cars'; if (c.id === 'sleeper'){ const cab = train.cabins.find((q) => me.z > q.z0 && me.z < q.z1 && me.x < 0.45); if (cab) return `${c.name}, cabin ${train.cabins.indexOf(cab) + 1}`; } return c.name; }
+function whereAmI(){ const me = app.myPos(), c = train.carAt(me.z); if (!c) return train.L.between; if (c.id === 'sleeper'){ const cab = train.cabins.find((q) => me.z > q.z0 && me.z < q.z1 && me.x < 0.45); if (cab) return `${c.name}, ${train.L.bedroom} ${train.cabins.indexOf(cab) + 1}`; } return c.name; }
 // the thing in front of you, for the big Examine button
 function frontThing(){
   const me = app.myPos(), yaw = app.myYaw(), fx = Math.sin(yaw) * -1, fz = Math.cos(yaw) * -1;
@@ -165,7 +178,7 @@ function tabletSpec(){
   if (msgs.length) sections.push({ text: msgs.map((m) => m.text).join('\n\n') });
   if (k && game.stage !== 'result'){
     sections.push({ heading: `${DIFFICULTY[k.m.difficulty].name} case · ${fmtTime(k.time)}`, text: '📍 ' + whereAmI() });
-    if (game.stage === 'investigate' || game.stage === 'arrive') sections.push({ rows: k.jobs().slice(0, 4).map((j) => ({ title: j.text, go: () => game.followJob(j) })) });
+    if (game.stage === 'investigate' || game.stage === 'arrive') sections.push({ rows: k.jobs().slice(0, 4).map((j) => ({ title: j.text, sub: j.how ? j.how.replace('tap them', 'point at them and pull the trigger') : '', go: () => game.followJob(j) })) });
   }
   sections.push({ buttons: [{ label: '📓 Notebook', go: () => game.notebook() }, { label: '👉 Accuse', kind: 'danger', disabled: !(game.stage === 'investigate'), go: () => game.accusePanel() }, { label: '☰ Menu', go: () => menu() }, { label: '🚪 Leave VR', go: () => { const s = renderer.xr.getSession(); if (s) s.end(); } }] });
   sections.push({ text: `v${VERSION} · B / Y hides this notebook` });
@@ -518,14 +531,15 @@ async function play(vrToo){
 async function newCasePanel(){
   const cast = (await listCast()).filter((p) => p.photos && p.photos.front);
   if (mode === 'title'){ mode = 'screen'; $('title').classList.add('hidden'); document.body.classList.add('playing'); }
-  const st = newCasePanel.st = newCasePanel.st || { useCast: cast.length > 0 };
+  const st = newCasePanel.st = newCasePanel.st || { useCast: cast.length > 0, location: 'train' };
   const go = (d) => async () => {
     closePanels();
-    await game.newCase({ difficulty: d, useCast: st.useCast && cast.length > 0 });
+    await game.newCase({ difficulty: d, useCast: st.useCast && cast.length > 0, location: st.location });
     refreshTablet(); updateHUD();
   };
   const sections = [
-    { text: 'A new mystery on the Midnight Express: new passengers, a new crime, new clues. How hard should it be?' },
+    { heading: 'Where?', grid: LOCATION_IDS.map((id) => { const L = LOCATIONS[id]; return { label: `${L.icon} ${L.short}`, sub: L.name, on: st.location === id, go: () => { st.location = id; sfx.click(); newCasePanel(); } }; }), cols: 3, cellH: 110 },
+    { text: `${LOCATIONS[st.location].blurb} New people, a new crime, new clues. How hard should it be?` },
     { buttons: [
       { label: '🟢 Easy', kind: 'primary', go: go('easy') },
       { label: '🟠 Medium', kind: 'primary', go: go('medium') },
@@ -535,7 +549,7 @@ async function newCasePanel(){
   ];
   if (cast.length) sections.push({ heading: 'Your own people', buttons: [{ label: st.useCast ? `✓ Use my people (${cast.length})` : `Use my people (${cast.length})`, on: st.useCast, go: () => { st.useCast = !st.useCast; newCasePanel(); } }] });
   if (game.m && game.stage !== 'result') sections.push({ text: 'Starting a new mystery ends the one you\'re on.' });
-  showPanel({ title: '🚂 A new mystery', sections });
+  showPanel({ title: '🔎 A new mystery', sections });
 }
 // ---------- starting VR ----------
 async function startVR(){
@@ -599,13 +613,13 @@ addEventListener('pagehide', () => { if (game.m) game.save(); });
 
 // ---------- for the headless test ----------
 window.__sherlock = {
-  get mode(){ return mode; }, game, train, crime, renderer, camera, scene, rig, vr, tablet, vrs, player, stick, keys, settings, panel,
+  get mode(){ return mode; }, game, get train(){ return train; }, crime, setLocation, LOCATIONS, renderer, camera, scene, rig, vr, tablet, vrs, player, stick, keys, settings, panel,
   timeScale: 1, noRender: false, version: VERSION,
   play, startVR, newCasePanel, closePanels, tabletSpec, standAt, advance, renderNow, frontThing, pickRay, tapAt, menu, castEditor, say,
   get vrPage(){ return vrPage; }, get head(){ return headPos.toArray(); }, get time(){ return gameTime; }, get msgs(){ return msgs.map((m) => m.text); },
   SAVE_KEY,
 };
-void HW; void CAR_NAME;
+
 
 // the game is ready: hide the loading screen
 if (window.__loaded) window.__loaded();
