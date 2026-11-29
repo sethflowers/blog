@@ -18,7 +18,9 @@ export function rng(seed){
   return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 
-// the people's bodies: Microsoft Rocketbox avatars (MIT licence), in models/people/list.json order
+// The 18 ready-made people of Sherlock 1.0 and 1.1 (Rocketbox avatars): no longer drawn (the Character
+// Creator makes everyone now), but a photo person saved then chose one as their body, and their gender
+// and clothes colour still come from it.
 export const AVATARS = [
   { id: 'Female_Adult_01', female: true, hair: 'blonde', coat: 'pink' },
   { id: 'Female_Adult_03', female: true, hair: 'black', coat: 'purple' },
@@ -40,7 +42,10 @@ export const AVATARS = [
   { id: 'Male_Adult_12', female: false, hair: 'black', coat: 'blue' },
 ];
 export const HAIRS = ['blonde', 'brown', 'black', 'red', 'grey'];
+export const HAIR_WORD = { blonde: 'blonde', brown: 'brown', black: 'black', red: 'red', grey: 'grey', none: 'no' };
 export const COATS = ['pink', 'purple', 'brown', 'green', 'grey', 'black', 'white', 'beige', 'red', 'blue', 'yellow', 'orange'];
+// clothes colours the made-up people wear (beige only comes with your own people: it's too like white)
+export const GEN_COATS = ['pink', 'purple', 'brown', 'green', 'grey', 'black', 'white', 'red', 'blue', 'yellow', 'orange'];
 export const COAT_HEX = { pink: '#e48aa8', purple: '#8a4ab0', brown: '#6a4428', green: '#5a6a30', grey: '#8a8a8a', black: '#222226', white: '#eeeeea', beige: '#cdb894', red: '#b02a2a', blue: '#3a5a9a', yellow: '#e0c030', orange: '#e07a20' };
 export const HAIR_HEX = { blonde: '#d8b860', brown: '#5a3a20', black: '#1a1412', red: '#a8482a', grey: '#a8a8a4' };
 
@@ -136,11 +141,13 @@ function attemptMystery(R, D, difficulty, cast, L){
   const people = [];
   const myCast = shuffle(cast).slice(0, 7);
   if (myCast.length === 7 && myCast.every((c) => c.neverVictim !== false)) myCast.pop();   // someone has to be the victim
+  // (their gender, hair, clothes colour and height are theirs: the mystery has to work round them)
   for (const c of myCast){
-    people.push({ cast: c.id, name: c.name, female: !!c.female, avatar: c.avatar ?? (c.female ? 0 : 9), prof: c.prof && PROF[c.prof] ? c.prof : null, fixedProf: !!(c.prof && PROF[c.prof]),
-      hair: c.hair || 'brown', heightBand: c.height || null, fixedHeight: !!c.height, neverVictim: c.neverVictim !== false, photo: true });
+    people.push({ cast: c.id, castKind: c.kind || 'photo', name: c.name, female: !!c.female, age: c.age || null, prof: c.prof && PROF[c.prof] ? c.prof : null, fixedProf: !!(c.prof && PROF[c.prof]),
+      hair: c.hair || 'brown', coat: c.coat || (c.avatar != null && AVATARS[c.avatar] ? AVATARS[c.avatar].coat : 'grey'), heightBand: c.height || null, fixedHeight: !!c.height, fixedLook: true,
+      neverVictim: c.neverVictim !== false, photo: (c.kind || 'photo') === 'photo' });
   }
-  while (people.length < 7) people.push({ avatar: null, prof: null, neverVictim: false });
+  while (people.length < 7) people.push({ prof: null, neverVictim: false });
   people.forEach((p, i) => { p.i = i; p.cabin = i + 1; });
   // two of your people can't both have the same profession
   const fixed = people.filter((p) => p.fixedProf).map((p) => p.prof);
@@ -163,7 +170,7 @@ function attemptMystery(R, D, difficulty, cast, L){
   // --- which clues there are. 'look' is a hair or a thread from their clothes (one or the other: few
   // people share both).
   // (your own people's looks are fixed, so with several of them it may have to do without)
-  const look = cast.length >= 2 ? pick(['hair', 'fibre', null]) : R() < 0.5 ? 'hair' : 'fibre';
+  const look = myCast.length >= 2 ? pick(['hair', 'fibre', null]) : R() < 0.5 ? 'hair' : 'fibre';
   let kinds = D.kinds.map((k) => (k === 'look' ? look : k)).filter(Boolean);
   // footsteps can only rule people out if there's train on both sides of the scene
   if (scene === 'baggage' || scene === 'observation') kinds = kinds.includes('height') ? kinds.filter((k) => k !== 'direction') : kinds.map((k) => (k === 'direction' ? 'height' : k));
@@ -198,26 +205,22 @@ function attemptMystery(R, D, difficulty, cast, L){
     if (!placeFor(a, want)) return null;
   }
 
-  // --- the murderer's looks
-  const freeAvatars = new Set(AVATARS.map((a, i) => i).filter((i) => !people.some((p) => p.avatar === i)));
-  const takeAvatar = (p, test) => {
-    if (p.avatar != null) return test(p.avatar);
-    const opts = shuffle([...freeAvatars].filter(test)); if (!opts.length) return false;
-    p.avatar = opts[0]; freeAvatars.delete(p.avatar); return true;
-  };
-  const hairOf = (p, a) => (p.photo ? p.hair : AVATARS[a].hair);
+  // --- looks: made-up people are made to fit the clues (the Character Creator dresses them so); your
+  // own people's looks are fixed, so they either fit or this try is thrown away
   const profsLeft = new Set(PROFESSIONS.map((q) => q.id).filter((id) => !people.some((p) => p.fixedProf && p.prof === id)));
   const takeProf = (p, test) => {
     if (p.prof){ if (!test(p.prof)) return false; profsLeft.delete(p.prof); return true; }
     const opts = shuffle([...profsLeft].filter(test)); if (!opts.length) return false;
     p.prof = opts[0]; profsLeft.delete(p.prof); return true;
   };
-  const describe = (p) => {
-    p.female = p.photo ? p.female : AVATARS[p.avatar].female;
-    p.hair = hairOf(p, p.avatar);
-    p.coat = AVATARS[p.avatar].coat;
+  const randomHair = () => pick(['brown', 'brown', 'black', 'black', 'blonde', 'blonde', 'red', 'grey']);
+  const randomLook = (p, hair = randomHair(), coat = pick(GEN_COATS)) => {
+    if (p.fixedLook) return;
+    p.female = R() < 0.5; p.hair = hair; p.coat = coat;
   };
-  takeAvatar(murderer, () => true); describe(murderer);
+  const ageFor = (p) => { if (!p.age) p.age = p.hair === 'grey' ? between(56, 76) : between(22, 60); };
+  randomLook(murderer);
+  if (kinds.includes('hair') && murderer.hair === 'none') return null;   // (bald: no hair to leave behind)
   takeProf(murderer, () => true);
   murderer.pattern = pick(Object.keys(PATTERNS));
   murderer.sole = pick(PROF[murderer.prof].soles);
@@ -227,13 +230,12 @@ function attemptMystery(R, D, difficulty, cast, L){
   // --- the innocent loners: like the murderer except where their clues rule them out
   for (const a of loners){
     const r = rule.get(a), out = (k) => r.has(k), used = (k) => kinds.includes(k);
-    const lookOk = (av) => {
-      if (used('hair') && (hairOf(a, av) === murderer.hair) === out('hair')) return false;
-      if (used('fibre') && (AVATARS[av].coat === murderer.coat) === out('fibre')) return false;
-      return true;
-    };
-    if (!takeAvatar(a, lookOk)) return null;
-    describe(a);
+    if (a.fixedLook){
+      if (used('hair') && (a.hair === murderer.hair) === out('hair')) return null;
+      if (used('fibre') && (a.coat === murderer.coat) === out('fibre')) return null;
+    } else randomLook(a,
+      used('hair') ? (out('hair') ? other(HAIRS, murderer.hair) : murderer.hair) : randomHair(),
+      used('fibre') ? (out('fibre') ? other(GEN_COATS, murderer.coat) : murderer.coat) : pick(GEN_COATS));
     const tr = (id) => (D.trace === 'exact' ? id !== murderer.prof : (PROF[id].kind === PROF[murderer.prof].kind) !== out('trace'));
     if (!takeProf(a, tr)) return null;
     a.pattern = used('print') && !out('print') && D.print === 'partial' ? murderer.pattern : other(Object.keys(PATTERNS), D.print === 'partial' ? murderer.pattern : null);
@@ -253,11 +255,14 @@ function attemptMystery(R, D, difficulty, cast, L){
   }
   // --- everyone else: anything goes
   for (const p of [victim, ...pairs.flat(), ...confirmed]){
-    if (!takeAvatar(p, () => true)) return null; describe(p);
+    randomLook(p);
     if (!takeProf(p, () => true)) return null;
     p.pattern = pick(Object.keys(PATTERNS)); p.sole = pick(PROF[p.prof].soles); p.shoe = p.female ? between(3, 8) : between(6, 11);
     if (!p.heightBand) p.heightBand = pick(['short', 'medium', 'medium', 'tall']);
   }
+  // each made-up person's face and body: a Character Creator seed number
+  for (const p of people){ ageFor(p); if (!p.cast) p.seed = between(1, 999999); }
+  const staff = { female: R() < 0.4, seed: between(1, 999999) };
   // made-up people's names
   const usedFirst = new Set(people.filter((p) => p.name).map((p) => p.name.split(' ')[0])), usedSur = new Set();
   for (const p of people){
@@ -266,7 +271,6 @@ function attemptMystery(R, D, difficulty, cast, L){
     let sur; do sur = pick(SURNAMES); while (usedSur.has(sur));
     usedFirst.add(first); usedSur.add(sur); p.name = `${first} ${sur}`;
   }
-  const conductorAvatar = shuffle([...freeAvatars].filter((i) => !AVATARS[i].covered))[0] ?? 9;
 
   // --- the clues, and the solver's check
   const clues = {
@@ -318,12 +322,12 @@ function attemptMystery(R, D, difficulty, cast, L){
   }
   const conductorSays = L.staffDark(confirmed.map((p) => `${p.name} in ${L.bedroom} ${p.cabin}`).join(' and '));
   const victimNote = shuffle(people.filter((p) => p.motive)).map((p) => MOTIVES.find((m) => m.id === p.motive).note(p.name));
-  for (const p of people){ delete p.fixedProf; delete p.fixedHeight; }
+  for (const p of people){ delete p.fixedProf; delete p.fixedHeight; delete p.fixedLook; }
   return {
     difficulty, people, victim: victim.i, murderer: murderer.i, scene, weapon: weapon.id, clues, kinds,
     candidates: candidates.map((p) => p.i), pairs: pairs.map(([a, b]) => [a.i, b.i]), confirmed: confirmed.map((p) => p.i),
     dirWitness: dirWitness ? dirWitness.i : null, heightWitness: heightWitness ? heightWitness.i : null,
-    herrings, cokePrints, conductorAvatar, conductorSays, victimNote, medium: L.medium[scene], location: L.id,
+    herrings, cokePrints, staff, conductorSays, victimNote, medium: L.medium[scene], location: L.id,
     time: `${9 + Math.floor(R() * 2)}:${String(10 + Math.floor(R() * 49)).padStart(2, '0')}`,
   };
 }

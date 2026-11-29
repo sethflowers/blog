@@ -6,9 +6,11 @@ import { V } from './util.js';
 import { makeMystery, PROF, AVATARS, PATTERNS, SOLES, HEIGHTS, DIFFICULTY, placeCar } from './mystery.js';
 import { loc } from './locations.js';
 import { Case, first, placeName } from './case.js';
-import { Person, loadKinds } from './people.js';
+import { Person, loadPeopleData } from './people.js';
+import { specFor, heightFor, staffColour } from './wardrobe.js';
+import { fitHeight, specHeight } from '/experiments/character-creator/js/character.js';
 import { fingerprint, shoePrint } from './evidence.js';
-import { prepareHead, makeHead, listCast, castInfo } from './cast.js';
+import { prepareHead, makeHead, listCast, castInfo, photoSpecSource } from './cast.js';
 import { sfx } from './audio.js';
 
 export const SAVE_KEY = 'sherlock-save-1';
@@ -33,8 +35,11 @@ export class Game {
 
   // ---------- setting up a case ----------
   async newCase({ difficulty = 'medium', useCast = false, seed, location = 'train' } = {}){
-    const cast = useCast ? (await listCast()).filter((p) => p.photos && p.photos.front) : [];
-    const info = cast.map(castInfo);
+    const cast = useCast ? (await listCast()).filter((p) => p.kind === 'creator' ? !!p.spec : p.photos && p.photos.front) : [];
+    // (your creator characters' clue traits are read from them: their height needs the creator's data)
+    if (cast.some((p) => p.kind === 'creator')){ this.app.loadingMsg('Getting everyone ready…'); await loadPeopleData(); }
+    const info = [];
+    for (const c of cast) info.push(await castInfo(c, c.kind === 'creator' ? await specHeight(c.spec) : 0));
     seed = seed ?? (Math.floor(Math.random() * 1e9) + 1);
     const m = makeMystery({ seed, difficulty, cast: info, location });
     await this.setup(m, null, { seed, difficulty, cast: info, location });
@@ -45,7 +50,9 @@ export class Game {
     let S; try { S = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { S = null; }
     if (!S || !S.seed) return false;
     S = upgrade(S);
-    const m = makeMystery({ seed: S.seed, difficulty: S.difficulty, cast: S.cast || [], location: S.location });
+    if (!S) return false;
+    // (1.2 on: the whole mystery and everyone's character are saved, so it comes back exactly)
+    const m = S.mystery || makeMystery({ seed: S.seed, difficulty: S.difficulty, cast: S.cast || [], location: S.location });
     await this.setup(m, S.case, S);
     if (S.player) this.app.standAt(S.player.x, S.player.z, S.player.yaw);
     if (this.kase.stage === 'intro') this.startIntro();
@@ -58,31 +65,33 @@ export class Game {
   save(){
     if (!this.m || this.stage === 'result') return;
     const me = this.app.myPos();
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, seed: this.meta.seed, difficulty: this.meta.difficulty, location: this.m.location, cast: this.meta.cast, case: this.kase.save(), player: { x: me.x, z: me.z, yaw: this.app.myYaw() - Math.PI } })); } catch (e) { /* storage full: carry on */ }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, seed: this.meta.seed, difficulty: this.meta.difficulty, location: this.m.location, cast: this.meta.cast, mystery: this.m, specs: this.specs, case: this.kase.save(), player: { x: me.x, z: me.z, yaw: this.app.myYaw() - Math.PI } })); } catch (e) { /* storage full: carry on */ }
   }
   async setup(m, savedCase, meta){
     const app = this.app;
     this.teardown();
     this.m = m; this.L = loc(m.location); this.meta = { seed: meta.seed, difficulty: meta.difficulty, cast: meta.cast || [] };
+    this.specs = meta.specs || null;
     await app.setLocation(m.location);
     this.kase = new Case(m, savedCase);
     app.clearMsgs();
-    app.loadingMsg('Getting everyone ready…', 0);
-    await loadKinds([...m.people.map((p) => p.avatar), m.conductorAvatar], (d, t) => app.loadingMsg('Getting everyone ready…', t ? d / t : 1));
-    // photo heads for your own people
+    // everyone's character: made by the Character Creator (or as saved)
+    const say = (n) => app.loadingMsg('Getting everyone ready…', n / (m.people.length + 1));
+    say(0);
+    await loadPeopleData();
     const cast = await listCast();
+    if (!this.specs) this.specs = await this.makeSpecs(m, cast);
     const heads = {};
-    for (const p of m.people) if (p.cast){ const c = cast.find((x) => x.id === p.cast); if (c){ try { const b = await prepareHead(c); if (b) heads[p.i] = makeHead(b); } catch (e) { console.warn('photo head', e); } } }
-    this.people = m.people.map((p) => {
-      const P = new Person({ avatar: p.avatar, heightBand: p.heightBand, hat: PROF[p.prof].hat, photoHead: heads[p.i] || null });
-      P.info = p; app.train.group.add(P.holder);
-      P.proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 8).translate(0, 0.85, 0), new THREE.MeshBasicMaterial());
-      P.proxy.visible = false; P.proxy.userData.item = 'person:' + p.i; P.holder.add(P.proxy);
-      return P;
-    });
-    this.conductor = new Person({ avatar: m.conductorAvatar, heightBand: 'medium', hat: this.L.staff.hat });
-    app.train.group.add(this.conductor.holder);
-    this.conductor.proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 8).translate(0, 0.85, 0), new THREE.MeshBasicMaterial()); this.conductor.proxy.visible = false; this.conductor.proxy.userData.item = 'conductor'; this.conductor.holder.add(this.conductor.proxy);
+    for (const p of m.people) if (p.cast && p.castKind !== 'creator'){ const c = cast.find((x) => x.id === p.cast); if (c){ try { const b = await prepareHead(c); if (b) heads[p.i] = makeHead(b); } catch (e) { console.warn('photo head', e); } } }
+    const proxy = (P, id) => { P.proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 8).translate(0, 0.85, 0), new THREE.MeshBasicMaterial()); P.proxy.visible = false; P.proxy.userData.item = id; P.holder.add(P.proxy); };
+    this.people = [];
+    for (const p of m.people){
+      const P = await Person.create({ spec: this.specs.people[p.i], p, keepColours: p.castKind === 'creator', hat: PROF[p.prof].hat, photoHead: heads[p.i] || null });
+      P.info = p; p.heightM = P.height; app.train.group.add(P.holder); proxy(P, 'person:' + p.i);
+      this.people.push(P); say(this.people.length);
+    }
+    this.conductor = await Person.create({ spec: this.specs.staff, hat: this.L.staff.hat, p: { coatHex: staffColour(this.L.staff.id) }, keepColours: !staffColour(this.L.staff.id) });
+    app.train.group.add(this.conductor.holder); proxy(this.conductor, 'conductor');
     // everyone where they were when the lights went out (and stay there)
     const used = {};
     const spotFor = (p) => {
@@ -103,6 +112,24 @@ export class Game {
     this.refreshSparkles();
     for (const id of this.kase.order){ const it = this.items.find((x) => x.markFor && x.markFor.includes(id)); if (it) app.crime.marker(it.id, it.pos); }
     app.loadingMsg(null);
+  }
+  // everyone's Character Creator spec: made-up people from their seed number, shaped to their clues and
+  // made exactly as tall as their height clue says; your creator characters as you made them; photo
+  // people a body to go with their photo head
+  async makeSpecs(m, cast){
+    const out = { people: [], staff: null };
+    for (const p of m.people){
+      let spec;
+      if (p.castKind === 'creator'){ const c = cast.find((x) => x.id === p.cast); spec = c ? c.spec : specFor({ ...p, seed: 7 + p.i }); }
+      else {
+        spec = specFor(p.cast ? { ...p, seed: photoSpecSource(p) } : p);
+        spec = (await fitHeight(spec, heightFor(p.female, p.heightBand))).spec;
+      }
+      out.people.push(spec);
+    }
+    const st = m.staff || { female: false, seed: 4242 };
+    out.staff = (await fitHeight(specFor({ ...st, hair: 'brown', age: 48, name: this.L.staff.title }, this.L.staff.id), heightFor(st.female, 'medium'))).spec;
+    return out;
   }
   teardown(){
     for (const P of [...this.people, this.conductor]){ if (!P) continue; P.proxy.geometry.dispose(); P.dispose(); }
@@ -525,6 +552,9 @@ void AVATARS; void placeCar;
 // fill in whatever an older save lacks (none yet: this is the first version of the save)
 function upgrade(S){
   if (!S.v) S.v = 1;
+  // a case begun before 1.2 had the old people (and was made by an older mystery maker): it can't be
+  // rebuilt the same, so it's closed (the title screen says so)
+  if (S.v < 3){ try { localStorage.removeItem(SAVE_KEY); localStorage.setItem('sherlock-old-case', '1'); } catch (e) {} return null; }
   if (!S.location) S.location = 'train';     // (1.0 only had the train)
   if (!S.cast) S.cast = [];
   return S;

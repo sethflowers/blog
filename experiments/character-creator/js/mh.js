@@ -129,6 +129,22 @@ function applyTargets(pos, targets, list){
   }
 }
 
+// How tall a shape stands (metres, feet to the top of the head), worked out without building anything:
+// only the body's vertices are shaped. (For games that need a person of an exact height.)
+let measurePos = null;
+export function bodyHeight(data, shape){
+  const B = data.base;
+  if (!measurePos || measurePos.length !== B.pos.length) measurePos = new Float32Array(B.pos.length);
+  measurePos.set(B.pos);
+  applyTargets(measurePos, data.targets, macroWeights(shape.macro));
+  applyTargets(measurePos, data.targets, modWeights(data.manifest.sliders, shape.mods || {}));
+  const ex = []; for (const k in shape.expr || {}) if (shape.expr[k]) ex.push(['expr/' + k, shape.expr[k]]);
+  applyTargets(measurePos, data.targets, ex);
+  const rv = B.bodyRV; let top = -Infinity, bot = Infinity;
+  for (let i = 0; i < rv.length; i++){ const y = measurePos[rv[i] * 3 + 1]; if (y > top) top = y; if (y < bot) bot = y; }
+  return (top - bot) * (1 + ((shape.headScale || 1) - 1) * 0.12);
+}
+
 // ---------- the character ----------
 export class Human {
   constructor(data){

@@ -852,6 +852,8 @@ export function cokeBottle(pos){
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0155, 0.009, 16), mat('cokeCap', { color: 0xc81a1a, rough: 0.4, metal: 0.6 }));
   cap.position.y = 0.2045;
   cola.renderOrder = 1; glass.renderOrder = 2;
+  // (made for each building: freed with it)
+  for (const m of [glass.material, cola.material, label.material]) m.userData.own = true;
   G.add(cola, label, cap, glass);
   G.position.copy(pos); G.position.y += 0.001;
   return G;

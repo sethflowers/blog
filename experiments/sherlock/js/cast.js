@@ -5,11 +5,20 @@
 // Each photo is lined up with an outline (drag to move, pinch or the buttons to zoom), so the face is
 // always in the same place and no face-recognition is needed. The game then paints a 3D head: the front
 // photo on the face, the side photos on the sides, hair colour behind, skin colour under the chin, and
-// it rides on the person's avatar in place of the avatar's own head.
+// it rides on the person's Character Creator body in place of its own head.
+//
+// Or characters made in the Character Creator (/experiments/character-creator/, which shares this
+// site's storage): pick one you saved there, paste a character code (CC2-...) or a seed number, or scan
+// the creator's QR code. They come as they are; the mystery takes their clues (man or woman, hair and
+// clothes colour, height) from them.
 //
 // Photos never leave the device: they're stored small (384 px) in this browser's IndexedDB.
 import * as THREE from 'three';
-import { AVATARS, PROFESSIONS, HAIRS, HAIR_HEX } from './mystery.js';
+import { AVATARS, PROFESSIONS, HAIRS, HAIR_HEX, GEN_COATS } from './mystery.js';
+import { savedCharacters } from '/experiments/character-creator/js/character.js';
+import { fromCode, toCode } from '/experiments/character-creator/js/spec.js';
+import { scan, canScan, codeIn } from '/experiments/character-creator/js/share.js';
+import { traitsOf, COAT_SPEC } from './wardrobe.js';
 
 // ---------- storage ----------
 const DB = 'sherlock-cast', STORE = 'people';
@@ -25,7 +34,16 @@ export async function listCast(){ try { const d = await db(); return await new P
 export const saveCast = (p) => tx('readwrite', (s) => s.put(p));
 export const deleteCast = (id) => tx('readwrite', (s) => s.delete(id));
 // what a mystery needs to know about each of your people (no photos)
-export const castInfo = (p) => ({ id: p.id, name: p.name, female: p.female, avatar: p.avatar, prof: p.prof || null, hair: p.hair, height: p.height || null, neverVictim: p.neverVictim !== false });
+// height: a creator character's, measured (their height band is read from it)
+export function castInfo(p, height){
+  const base = { id: p.id, name: p.name, prof: p.prof || null, neverVictim: p.neverVictim !== false };
+  if (p.kind === 'creator'){ const t = traitsOf(p.spec, height); return { ...base, kind: 'creator', female: t.female, age: t.age, hair: t.hair, coat: t.coat, height: t.height }; }
+  // a photo person (before 1.2 they chose one of 18 ready-made bodies: its clothes colour carries on)
+  const A = p.avatar != null ? AVATARS[p.avatar] : null;
+  return { ...base, kind: 'photo', female: p.female ?? (A ? A.female : false), hair: p.hair, coat: p.coat || (A ? A.coat : 'blue'), height: p.height || null };
+}
+// a photo person's body: a creator seed number made from who they are (the same every time)
+export function photoSpecSource(p){ let h = 7; for (const ch of String(p.cast || p.name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 1 + (h % 999998); }
 
 // ---------- the photos, lined up ----------
 const PH = 384;                 // stored photo size
@@ -126,8 +144,6 @@ export function makeHead(b){
 }
 
 // ---------- the editor (on a screen only: not in VR) ----------
-const AV_LOOK = ['Pink shirt, jeans', 'Purple top', 'Brown leather jacket', 'Pink blazer, jeans', 'Headscarf, olive dress', 'Grey T-shirt, jeans', 'Black dress and scarf', 'Brown dress, boots', 'Black hoodie, shorts',
-  'Striped polo, shorts', 'Beige jumper', 'Tweed jacket', 'Black hoodie', 'Gilet, green sleeves', 'Red top, jeans', 'Blue shirt', 'Red tracksuit top', 'Denim jacket'];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 export class CastEditor {
@@ -147,25 +163,31 @@ export class CastEditor {
   }
   async list(){
     const body = this.frame('🎭 Your own people');
-    body.appendChild(el('p', 'cast-intro', 'Put your family and friends on the train! Take three photos of each person (the front of their face, and each side). The photos stay on this device.'));
+    body.appendChild(el('p', 'cast-intro', 'Put your family and friends in the mystery! Bring characters you made in the Character Creator, or take three photos of someone (the front of their face, and each side). Everything stays on this device.'));
     for (const p of this.people){
       const row = el('div', 'row');
-      const img = el('img', 'ricon');
-      if (p.photos && p.photos.front) img.src = URL.createObjectURL(p.photos.front);
+      // (a character added by its code has no picture: a mask stands in)
+      const img = p.kind === 'creator' && !p.thumb ? el('div', 'ricon cast-mask', '🎭') : el('img', 'ricon');
+      if (p.kind === 'creator'){ if (p.thumb) img.src = p.thumb; }
+      else if (p.photos && p.photos.front) img.src = URL.createObjectURL(p.photos.front);
       row.appendChild(img);
-      const t = el('div', 'rl'); t.appendChild(el('b', null, p.name)); t.appendChild(el('small', null, `${p.prof ? PROFESSIONS.find((q) => q.id === p.prof).name : 'Any job'} · ${p.neverVictim !== false ? 'never the victim' : 'can be the victim'}`)); row.appendChild(t);
-      const e = el('button', null, 'Edit'); e.onclick = () => this.edit(p); row.appendChild(e);
+      const t = el('div', 'rl'); t.appendChild(el('b', null, p.name)); t.appendChild(el('small', null, `${p.kind === 'creator' ? 'From the Character Creator' : 'From photos'} · ${p.prof ? PROFESSIONS.find((q) => q.id === p.prof).name : 'Any job'} · ${p.neverVictim !== false ? 'never the victim' : 'can be the victim'}`)); row.appendChild(t);
+      const e = el('button', null, 'Edit'); e.onclick = () => (p.kind === 'creator' ? this.editCreator(p) : this.edit(p)); row.appendChild(e);
       body.appendChild(row);
     }
     const btns = el('div', 'btns');
-    const add = el('button', 'primary', '➕ Add a person'); add.onclick = () => this.edit(null); btns.appendChild(add);
+    const addC = el('button', 'primary', '🎭 From the Character Creator'); addC.onclick = () => this.pickCreator(); btns.appendChild(addC);
+    const add = el('button', 'primary', '📷 From photos'); add.onclick = () => this.edit(null); btns.appendChild(add);
     const done = el('button', null, 'Done'); done.onclick = () => this.close(); btns.appendChild(done);
     body.appendChild(btns);
     if (this.people.length) body.appendChild(el('p', 'cast-intro', `Up to 7 of your people go on each new mystery (start one with "Use my people" ticked).`));
   }
   edit(p){
     const isNew = !p;
-    const P = p ? { ...p, photos: { ...(p.photos || {}) } } : { id: 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: '', female: false, avatar: 9, prof: '', hair: 'brown', height: '', neverVictim: true, photos: {}, created: Date.now() };
+    const P = p ? { ...p, photos: { ...(p.photos || {}) } } : { id: 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), kind: 'photo', name: '', female: false, coat: 'blue', prof: '', hair: 'brown', height: '', neverVictim: true, photos: {}, created: Date.now() };
+    // (a photo person from before 1.2 chose one of 18 ready-made bodies: its gender and clothes colour carry on)
+    if (P.avatar != null && AVATARS[P.avatar]){ if (P.female == null) P.female = AVATARS[P.avatar].female; if (!P.coat) P.coat = AVATARS[P.avatar].coat; }
+    if (!P.coat) P.coat = 'blue';
     const body = this.frame(isNew ? 'Add a person' : 'Edit ' + p.name, () => this.list());
     const sec = (title) => { const s = el('div', 'psec'); s.appendChild(el('h3', null, title)); body.appendChild(s); return s; };
     // name
@@ -185,18 +207,13 @@ export class CastEditor {
     }
     sp.appendChild(slots);
     // body
-    const sb = sec('Body and clothes');
-    const gb = el('div', 'grid');
-    const drawBodies = () => {
-      gb.innerHTML = '';
-      AVATARS.forEach((A, i) => {
-        const b = el('button', P.avatar === i ? 'on' : ''); b.appendChild(el('span', null, (A.female ? '👩 ' : '👨 ') + AV_LOOK[i]));
-        const sw = el('i', 'swatch'); sw.style.background = { pink: '#e48aa8', purple: '#8a4ab0', brown: '#6a4428', green: '#5a6a30', grey: '#8a8a8a', black: '#222226', white: '#eeeeea', beige: '#cdb894', red: '#b02a2a', blue: '#3a5a9a' }[A.coat]; b.prepend(sw);
-        b.onclick = () => { P.avatar = i; P.female = A.female; drawBodies(); };
-        gb.appendChild(b);
-      });
-    };
-    drawBodies(); sb.appendChild(gb);
+    const sb = sec('Body');
+    const gg = el('div', 'btns');
+    const drawG = () => { gg.innerHTML = ''; for (const [v, l] of [[true, '👩 Woman'], [false, '👨 Man']]){ const b = el('button', !!P.female === v ? 'on' : '', l); b.onclick = () => { P.female = v; drawG(); }; gg.appendChild(b); } };
+    drawG(); sb.appendChild(gg);
+    const sc = sec('Clothes colour'); const gc = el('div', 'btns');
+    const drawC = () => { gc.innerHTML = ''; for (const c of GEN_COATS){ const b = el('button', P.coat === c ? 'on' : '', c); const sw = el('i', 'swatch'); sw.style.background = COAT_SPEC[c]; b.prepend(sw); b.onclick = () => { P.coat = c; drawC(); }; gc.appendChild(b); } };
+    drawC(); sc.appendChild(gc);
     // hair, height, job
     const sh = sec('Hair colour'); const gh = el('div', 'btns');
     const drawHair = () => { gh.innerHTML = ''; for (const h of HAIRS){ const b = el('button', P.hair === h ? 'on' : '', h); b.onclick = () => { P.hair = h; drawHair(); }; gh.appendChild(b); } };
@@ -222,6 +239,65 @@ export class CastEditor {
     };
     btns.appendChild(save);
     if (!isNew){ const del = el('button', 'danger', '🗑 Delete'); del.onclick = async () => { if (!confirm(`Delete ${p.name} and their photos?`)) return; await deleteCast(p.id); this.people = await listCast(); this.list(); }; btns.appendChild(del); }
+    body.appendChild(btns);
+  }
+  // ---------- characters from the Character Creator ----------
+  // the ones saved in the creator on this device, or a pasted code / seed number, or a scanned QR code
+  pickCreator(){
+    const body = this.frame('🎭 From the Character Creator', () => this.list());
+    const saved = savedCharacters();
+    body.appendChild(el('p', 'cast-intro', saved.length ? 'Characters you saved in the Character Creator on this device. Tap one to add them.' : 'You haven\'t saved any characters in the Character Creator on this device yet. Make one there (and save it), or paste a code below.'));
+    const grid = el('div', 'grid');
+    for (const c of saved){
+      const b = el('button', 'cast-pick');
+      if (c.thumb){ const im = el('img'); im.src = c.thumb; b.appendChild(im); }
+      b.appendChild(el('span', null, c.name || 'Someone'));
+      b.onclick = () => this.addCreator({ spec: c.spec, name: c.name, thumb: c.thumb || null });
+      grid.appendChild(b);
+    }
+    body.appendChild(grid);
+    const sp = el('div', 'psec'); sp.appendChild(el('h3', null, 'Or a character code, or a seed number'));
+    const inp = el('input', 'cast-input'); inp.placeholder = 'CC2-... or a number like 1234'; inp.id = 'cast-code';
+    const go = el('button', 'primary', 'Add'); go.id = 'cast-code-add';
+    const err = el('p', 'cast-intro');
+    go.onclick = () => this.addCode(inp.value, err);
+    const row = el('div', 'btns'); row.append(inp, go); sp.appendChild(row); sp.appendChild(err);
+    if (canScan()){ const sb = el('button', null, '📷 Scan a QR code'); sb.onclick = async () => { const t = await scan(); if (t) this.addCode(t, err); }; sp.appendChild(el('div', 'btns')).appendChild(sb); }
+    body.appendChild(sp);
+  }
+  addCode(text, err){
+    const code = codeIn(text);
+    let spec = null;
+    try { spec = fromCode(code || text); } catch (e) { err.textContent = (e && e.message) || 'That is not a character code.'; return; }
+    this.addCreator({ spec, name: spec.name || 'Someone', thumb: null });
+  }
+  addCreator(c){
+    const P = { id: 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), kind: 'creator', name: (c.name || 'Someone').slice(0, 24), spec: c.spec, code: (() => { try { return toCode(c.spec); } catch (e) { return ''; } })(), thumb: c.thumb, prof: '', neverVictim: true, created: Date.now() };
+    this.editCreator(P, true);
+  }
+  editCreator(p, isNew = false){
+    const P = { ...p };
+    const body = this.frame(isNew ? 'Add ' + P.name : 'Edit ' + P.name, () => (isNew ? this.pickCreator() : this.list()));
+    const sec = (title) => { const s = el('div', 'psec'); s.appendChild(el('h3', null, title)); body.appendChild(s); return s; };
+    if (P.thumb){ const im = el('img', 'cast-thumb'); im.src = P.thumb; body.appendChild(im); }
+    const t = traitsOf(P.spec, 0);
+    body.appendChild(el('p', 'cast-intro', `${t.female ? 'A woman' : 'A man'}, ${t.age}, with ${t.hair === 'none' ? 'no hair' : t.hair + ' hair'} and ${t.coat} clothes. In a mystery they're exactly as you made them: the clues about them come from how they look.`));
+    const sn = sec('Name'); const name = el('input', 'cast-input'); name.value = P.name; name.maxLength = 24; name.oninput = () => { P.name = name.value; }; sn.appendChild(name);
+    const sj = sec('Job'); const sel = el('select', 'cast-input');
+    sel.appendChild(new Option('Any job (a different one each mystery)', ''));
+    for (const q of PROFESSIONS) sel.appendChild(new Option(`${q.icon} ${q.name}`, q.id));
+    sel.value = P.prof || ''; sel.onchange = () => { P.prof = sel.value; }; sj.appendChild(sel);
+    const sv = sec('In the mystery');
+    const lab = el('label', 'cast-check'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = P.neverVictim !== false; cb.onchange = () => { P.neverVictim = cb.checked; };
+    lab.appendChild(cb); lab.appendChild(el('span', null, 'Never the victim (they can still be a suspect, or the murderer!)')); sv.appendChild(lab);
+    const btns = el('div', 'btns');
+    const save = el('button', 'primary', '💾 Save'); save.onclick = async () => {
+      if (!P.name.trim()){ name.focus(); name.classList.add('bad'); return; }
+      P.name = P.name.trim(); P.updated = Date.now();
+      await saveCast(P); this.people = await listCast(); this.list();
+    };
+    btns.appendChild(save);
+    if (!isNew){ const del = el('button', 'danger', '🗑 Remove'); del.onclick = async () => { if (!confirm(`Take ${P.name} out of your people? (They stay in the Character Creator.)`)) return; await deleteCast(P.id); this.people = await listCast(); this.list(); }; btns.appendChild(del); }
     body.appendChild(btns);
   }
   // line a photo up with the outline: drag to move, pinch (or the buttons / mouse wheel) to zoom

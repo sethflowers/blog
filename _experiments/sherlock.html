@@ -2,7 +2,7 @@
 title: Sherlock
 description: A murder mystery on a night train, in a country house or on an ocean liner, on an iPad or in VR. The lights go out, and when they come back on someone is dead. Examine the crime scene, take fingerprints, measure footprints, question the six suspects (a baker, a mechanic, a gardener...) and accuse the murderer. Easy, Medium and Hard, a new mystery every time, and you can put your own people on the train from three photos.
 date: 2026-11-25
-version: "1.1"
+version: "1.2"
 layout: null
 ---
 {% raw %}
@@ -142,7 +142,17 @@ if ('serviceWorker' in navigator){
   .cast-align{display:block;width:min(360px,80vw);height:min(360px,80vw);margin:6px auto 10px;border-radius:12px;touch-action:none;}
   .cast-check{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;}
   .cast-check input{width:26px;height:26px;}
-  .swatch{display:block;width:26px;height:26px;border-radius:13px;border:2px solid #fff;}
+  .swatch{display:inline-block;width:22px;height:22px;border-radius:11px;border:2px solid #fff;vertical-align:middle;margin-right:6px;}
+  .cast-mask{display:flex;align-items:center;justify-content:center;font-size:34px;background:#e8dcc0;}
+  .cast-pick{display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .cast-pick img{width:96px;height:96px;border-radius:12px;object-fit:cover;background:#e8dcc0;}
+  .cast-thumb{display:block;width:120px;height:120px;border-radius:14px;margin:8px auto;object-fit:cover;}
+  /* the Character Creator's QR scanner (share.js) */
+  #scan{position:fixed;inset:0;z-index:80;background:#000;display:flex;align-items:center;justify-content:center;}
+  #scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+  #scan .scan-frame{position:relative;width:min(64vw,64vh);aspect-ratio:1;border:4px solid #f0d080;border-radius:22px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);}
+  #scan .scan-text{position:absolute;left:16px;right:16px;top:calc(24px + env(safe-area-inset-top));text-align:center;font-size:17px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000;}
+  #scan .scan-x{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:0;border-radius:14px;padding:14px 28px;font-size:18px;font-weight:800;background:#f0d080;color:#1d1508;}
   /* loading screen: shown from the first paint until the game is ready (see "Loading screen" in CLAUDE.md) */
   #loading{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#1a1410;color:#fff;transition:opacity .4s;}
   #loading.done{opacity:0;pointer-events:none;}
@@ -158,13 +168,22 @@ if ('serviceWorker' in navigator){
   #ld-retry{display:none;margin:14px auto 0;padding:12px 24px;border:0;border-radius:12px;font-family:inherit;font-weight:bold;font-size:18px;background:#f0d080;color:#1e1408;}
   .ld-ver{margin-top:20px;font:600 11px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;opacity:.6;}
 </style>
-<!-- every script address carries the version, so a new page never runs old code from a cache -->
+<!-- every script address carries the version, so a new page never runs old code from a cache. The
+     Character Creator's modules (Sherlock's people) carry the creator's own version (1.6: keep it the
+     same as _experiments/character-creator.html and CC_V in sw.js; the test checks) -->
 <script type="importmap">
 { "imports": {
     "three": "/experiments/sherlock/lib/three.module.min.js?v={% endraw %}{{ page.version }}{% raw %}",
     "/experiments/sherlock/lib/three.core.min.js": "/experiments/sherlock/lib/three.core.min.js?v={% endraw %}{{ page.version }}{% raw %}",
-    "/experiments/sherlock/lib/addons/GLTFLoader.js": "/experiments/sherlock/lib/addons/GLTFLoader.js?v={% endraw %}{{ page.version }}{% raw %}",
-    "/experiments/sherlock/lib/addons/SkeletonUtils.js": "/experiments/sherlock/lib/addons/SkeletonUtils.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/character-creator/js/character.js": "/experiments/character-creator/js/character.js?v=1.6",
+    "/experiments/character-creator/js/mh.js": "/experiments/character-creator/js/mh.js?v=1.6",
+    "/experiments/character-creator/js/looks.js": "/experiments/character-creator/js/looks.js?v=1.6",
+    "/experiments/character-creator/js/spec.js": "/experiments/character-creator/js/spec.js?v=1.6",
+    "/experiments/character-creator/js/util.js": "/experiments/character-creator/js/util.js?v=1.6",
+    "/experiments/character-creator/js/prochair.js": "/experiments/character-creator/js/prochair.js?v=1.6",
+    "/experiments/character-creator/js/share.js": "/experiments/character-creator/js/share.js?v=1.6",
+    "/experiments/character-creator/lib/qrcode.js": "/experiments/character-creator/lib/qrcode.js?v=1.6",
+    "/experiments/character-creator/lib/jsQR.js": "/experiments/character-creator/lib/jsQR.js?v=1.6",
     "/experiments/sherlock/lib/addons/BufferGeometryUtils.js": "/experiments/sherlock/lib/addons/BufferGeometryUtils.js?v={% endraw %}{{ page.version }}{% raw %}",
     "/experiments/sherlock/js/audio.js": "/experiments/sherlock/js/audio.js?v={% endraw %}{{ page.version }}{% raw %}",
     "/experiments/sherlock/js/case.js": "/experiments/sherlock/js/case.js?v={% endraw %}{{ page.version }}{% raw %}",
@@ -176,7 +195,8 @@ if ('serviceWorker' in navigator){
     "/experiments/sherlock/js/people.js": "/experiments/sherlock/js/people.js?v={% endraw %}{{ page.version }}{% raw %}",
     "/experiments/sherlock/js/train.js": "/experiments/sherlock/js/train.js?v={% endraw %}{{ page.version }}{% raw %}",
     "/experiments/sherlock/js/ui.js": "/experiments/sherlock/js/ui.js?v={% endraw %}{{ page.version }}{% raw %}",
-    "/experiments/sherlock/js/util.js": "/experiments/sherlock/js/util.js?v={% endraw %}{{ page.version }}{% raw %}"
+    "/experiments/sherlock/js/util.js": "/experiments/sherlock/js/util.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/sherlock/js/wardrobe.js": "/experiments/sherlock/js/wardrobe.js?v={% endraw %}{{ page.version }}{% raw %}"
 } }
 </script>
 </head>

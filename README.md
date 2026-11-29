@@ -94,6 +94,6 @@ saving and opening again) on screen and then in VR (same IWER install; about fou
 screenshots; `--full` adds the other landscapes): `NODE_PATH=$(npm root -g) node _tools/fantasy-theme-park/test.mjs out/`.
 `_tools/sherlock/test.mjs` plays Sherlock (thousands of generated mysteries checked for exactly one answer in each of its three
 places, the story and the blackout, examining clues, how to take fingerprints, questioning, the notebook, accusing right and
-wrong, saving, the manor and the ship, your own photo people, memory) on
+wrong, saving, the manor and the ship, the cast made by the Character Creator to fit the clues, your own creator and photo people, memory) on
 screen and then in VR (same IWER install; under a minute; `--full` checks more cases):
 `NODE_PATH=$(npm root -g) node _tools/sherlock/test.mjs out/`. `_tools/sherlock/icons.mjs` renders its icons from the game.

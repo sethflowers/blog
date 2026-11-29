@@ -525,7 +525,9 @@ async function play(vrToo){
   else { mode = 'screen'; $('title').classList.add('hidden'); document.body.classList.add('playing'); }
   if (game.m && game.stage !== 'result' && game.stage !== 'none'){ refreshTablet(); return; }
   if (game.hasSave()){ if (await game.loadSaved()) { refreshTablet(); return; } }
-  newCasePanel();
+  await newCasePanel();
+  // a case begun before 1.2 had the old ready-made people: it couldn't come along
+  try { if (localStorage.getItem('sherlock-old-case')){ localStorage.removeItem('sherlock-old-case'); say('Sherlock has all-new people now, made by the Character Creator! Your unfinished case from before couldn\'t come along, so here\'s a fresh mystery.', 'good'); } } catch (e) {}
 }
 // choosing a new case: difficulty, and whether to use your own people
 async function newCasePanel(){

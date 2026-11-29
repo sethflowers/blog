@@ -43,7 +43,7 @@ const t0 = Date.now();
       maxAtt = Math.max(maxAtt, m.attempts);
       const P = m.people, cand = m.candidates.map((i) => P[i]), mur = P[m.murderer];
       const ok = M.solves(m.kinds, m.clues, cand, mur, M.DIFFICULTY[d].minClues)
-        && m.victim !== m.murderer && new Set(P.map((p) => p.prof)).size === 7 && new Set(P.map((p) => p.avatar)).size === 7
+        && m.victim !== m.murderer && new Set(P.map((p) => p.prof)).size === 7 && P.every((p) => p.cast || (p.seed >= 1 && p.seed <= 999999)) && P.every((p) => p.hair && p.coat && p.age && typeof p.female === 'boolean')
         && P.filter((p) => p.i !== m.victim).every((p) => p.says && p.says.where && p.place)
         // people who were together really were somewhere else than the murderer, and vouch for each other
         && m.pairs.every(([a, b]) => P[a].place === P[b].place && P[a].with === b && P[b].with === a)
@@ -61,9 +61,31 @@ const t0 = Date.now();
     if (mine.length !== 5 || m.people[m.victim].cast || mine.find((p) => p.cast === 'c0').prof !== 'baker' || mine.find((p) => p.cast === 'c1').heightBand !== 'tall') castOk = false;
   }
   check(castOk, 'your own people are on the train, keep their job and height, and are never the victim');
+  // the notebook's reasoning agrees with the answer: with every clue found, it rules out every
+  // innocent person and never the murderer
+  {
+    const { Case } = await import(pathToFileURL(path.join(ROOT, 'experiments/sherlock/js/case.js')).href);
+    const n = FULL ? 60 : 20, bad = [];
+    for (const loc of ['train', 'manor', 'ship']) for (const d of ['easy', 'medium', 'hard']) for (let s = 1; s <= n; s++){
+      const m = M.makeMystery({ seed: 5000 + s * 13, difficulty: d, location: loc }), k = new Case(m);
+      for (const id of ['body', 'body-look', 'note', 'weapon-print', 'foot', 'fibre', 'conductor']) k.learn(id);
+      for (const p of k.suspects) for (const f of ['where', 'heard', 'victim', 'prints', 'shoes', 'look']) k.learn('p' + p.i + '-' + f);
+      for (const p of k.suspects){ const r = k.reasons(p), isM = p.i === m.murderer; if (isM ? r.out.length : !r.out.length) bad.push(`${loc} ${d} ${s} ${p.name}${isM ? ' (murderer) ruled out: ' + r.out : ' not ruled out'}`); }
+    }
+    check(!bad.length, `with every clue found, the notebook rules out each innocent person and not the murderer (${9 * n} cases)${bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''}`);
+  }
   const seven = [0, 1, 2, 3, 4, 5, 6].map((k) => ({ id: 'c' + k, name: 'P' + k, female: true, avatar: k, hair: 'brown', neverVictim: true }));
   const m7 = M.makeMystery({ seed: 5, difficulty: 'medium', cast: seven });
   check(!m7.people[m7.victim].cast, 'with seven "never the victim" people, the victim is someone made up');
+}
+
+// the Character Creator's version, the same everywhere Sherlock names it (its import map, its service
+// worker), so a cached old copy of the creator can't mix with new code
+{
+  const ccv = (fs.readFileSync(path.join(ROOT, '_experiments/character-creator.html'), 'utf8').match(/version:\s*"?([^"\n]+)"?/) || [])[1];
+  const html = fs.readFileSync(path.join(ROOT, '_experiments/sherlock.html'), 'utf8'), sw = fs.readFileSync(path.join(ROOT, 'experiments/sherlock/sw.js'), 'utf8');
+  const mapped = [...html.matchAll(/"(\/experiments\/character-creator\/[^"]+)": "[^"?]+\?v=([^"]+)"/g)];
+  check(mapped.length >= 7 && mapped.every((x) => x[2] === ccv) && sw.includes(`var CC_V = '${ccv}';`), `the Character Creator's version (${ccv}) is the same in Sherlock's import map and service worker`);
 }
 
 // ---------- 2. the game in a browser ----------
@@ -132,10 +154,57 @@ await pg.click('#b-play');
 await pg.waitForSelector('#panel.show', { timeout: 20000 });
 check(await ev(`/new mystery/i.test(document.querySelector('#panel h2').textContent)`), 'Play with no saved case asks for a new mystery');
 await shot('02-new-case');
+const tCase = Date.now();
 await ev(`__sherlock.closePanels(); __sherlock.game.newCase({ difficulty: 'easy', seed: 4242 })`);
 await pg.waitForFunction(() => __sherlock.game.stage === 'intro', null, { timeout: 60000 });
 const G = '__sherlock.game';
-check(await ev(`${G}.people.length === 7 && !!${G}.conductor`), 'seven passengers and the conductor are on the train');
+check(await ev(`${G}.people.length === 7 && !!${G}.conductor`), `seven passengers and the conductor are on the train (made in ${((Date.now() - tCase) / 1000).toFixed(1)} s)`);
+// everyone was made by the Character Creator, to fit their clues
+const castCheck = await ev(`(async () => {
+  const W = await import('/experiments/sherlock/js/wardrobe.js');
+  const out = [];
+  for (const P of ${G}.people){
+    const p = P.info, bad = [];
+    if (!P.c || !P.c.root.parent) bad.push('not built');
+    const want = W.heightFor(p.female, p.heightBand);
+    if (Math.abs(P.height - want) > 0.01) bad.push('height ' + P.height.toFixed(3) + ' not ' + want.toFixed(2));
+    if (P.c.spec.hair.color !== W.HAIR_SPEC[p.hair] || P.c.spec.hair.style === 'none') bad.push('hair ' + P.c.spec.hair.color + ' for ' + p.hair);
+    if ((P.c.spec.macro.gender < 0.5) !== p.female) bad.push('gender');
+    // the top really is that colour
+    let top = null; P.c.root.traverse((m) => { if (m.isMesh && m.name.startsWith('top:')) top = m; });
+    const hex = W.COAT_SPEC[p.coat], lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    if (!top) bad.push('no top'); else {
+      const base = { 'elvs_crude_t-shirt_male': '#a5a5a5', 'joepal_crude_t-shirt_female': '#a0a0a0', namuhekam_male_polo_shirt: '#919191', 'toigo_basic_tucked_t-shirt': '#9a9a9a' }[top.name.slice(4)];
+      const w = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16))), b = [1, 3, 5].map((i) => lin(parseInt(base.slice(i, i + 2), 16)));
+      const got = top.material.color.toArray().map((v, i) => v * b[i]);
+      if (got.some((v, i) => Math.abs(v - w[i]) > 0.02)) bad.push('top ' + got.map((v) => v.toFixed(2)) + ' not ' + p.coat);
+    }
+    if (bad.length) out.push(p.name + ': ' + bad.join(', '));
+  }
+  return out;
+})()`);
+check(!castCheck.length, 'every suspect is made by the Character Creator to fit their clues: exact height, hair colour, clothes colour, man or woman' + (castCheck.length ? ': ' + castCheck.join(' | ') : ''));
+check(await ev(`new Set(${G}.people.map((P) => P.c.spec.seed)).size === 7 && ${G}.conductor.c.height() > 1.4`), 'seven different faces, and the conductor');
+// nodding and shaking their heads (laid over the creator's idle pose)
+const gest = await ev(`(() => { const P = ${G}.people.find((Q) => Q.info.i !== ${G}.m.victim), h = P.c.bones.head, q0 = new h.quaternion.constructor();
+  P.update(0.05); q0.copy(h.quaternion);
+  // (the biggest turn of the head over the gesture, measured against the idle pose a moment before)
+  const most = () => { let m = 0; for (let k = 0; k < 24; k++){ P.update(0.05); m = Math.max(m, h.quaternion.angleTo(q0)); } return m; };
+  P.gesture('agree'); const nod = most();
+  P.update(0.05); q0.copy(h.quaternion);
+  P.gesture('headShake'); const shake = most();
+  P.update(1.5); P.update(0.05); const after = P.c.gest;
+  return { nod, shake, after: !!after }; })()`);
+check(gest.nod > 0.08 && gest.shake > 0.08 && !gest.after, `people nod and shake their heads (${gest.nod.toFixed(2)}, ${gest.shake.toFixed(2)} rad), then stop`);
+// a line-up of the whole cast, to look at (--full: it means making the case again afterwards)
+if (FULL){
+await ev('__sherlock.closePanels()'); await ev(`(() => { const G = ${G}, C = __sherlock.train.cars.lounge; G.people.forEach((P, k) => P.place((k % 2 ? 1 : -1) * 0.35, C.z0 + 4.6 + k * 0.75, -Math.PI / 2 * (k % 2 ? 1 : -1))); G.people.forEach((P) => P.update(0.1)); __sherlock.standAt(0, C.z0 + 1.6, 0); __sherlock.player.pitch = -0.02; })()`);
+await shot('02b-cast-lineup');
+await ev(`(() => { const G = ${G}, C = __sherlock.train.cars.lounge; G.people.forEach((P, k) => P.place(-1.2 + (k % 4) * 0.8, C.z0 + 6.5 + Math.floor(k / 4) * 1.6, Math.PI)); G.people.forEach((P) => P.update(0.1)); __sherlock.standAt(0, C.z0 + 3.4, 0); __sherlock.player.pitch = -0.05; })()`);
+await shot('02c-cast-front');
+await ev(`${G}.newCase({ difficulty: 'easy', seed: 4242 })`);
+await pg.waitForFunction(() => __sherlock.game.stage === 'intro', null, { timeout: 60000 });
+}
 await shot('03-intro');
 await ev(`document.querySelector('#panel .btns button').click()`);           // Continue
 await until(`${G}.stage === 'dark'`, 2, 'the story continues to the blackout');
@@ -292,9 +361,10 @@ const facePng = async (kind) => Buffer.from(await pg.evaluate((kind) => {
   }
   return c.toDataURL('image/png').split(',')[1];
 }, kind), 'base64');
+async function clickCast(re){ return ev(`(() => { const b = [...document.querySelectorAll('#cast button')].find((x) => ${re}.test(x.textContent)); if (b){ b.click(); return true; } return false; })()`); }
 await ev(`__sherlock.castEditor.open()`);
 await pg.waitForSelector('#cast.show');
-await pg.click('#cast .btns button.primary');            // Add a person
+await clickCast('/From photos/');            // Add a person (from photos)
 await pg.fill('#cast .cast-input', 'Grandma Rose');
 const slots = await pg.$$('#cast .cast-slot');
 for (const [k, kind] of ['front', 'left', 'right'].entries()){
@@ -308,14 +378,43 @@ for (const [k, kind] of ['front', 'left', 'right'].entries()){
 }
 await pg.screenshot({ path: path.join(OUT, '22-add-person.png') });
 await clickCast('/Save/');
-async function clickCast(re){ return ev(`(() => { const b = [...document.querySelectorAll('#cast button')].find((x) => ${re}.test(x.textContent)); if (b){ b.click(); return true; } return false; })()`); }
 await pg.waitForFunction(() => /Grandma Rose/.test(document.querySelector('#cast').textContent) && !document.querySelector('#cast .cast-input'), null, { timeout: 10000 });
 check(true, 'adding your own person from three photos (front, left side, right side)');
+// characters saved in the Character Creator (it shares this site's storage): one picked from the list,
+// one by its code
+const saved = await ev(`(async () => {
+  const S = await import('/experiments/character-creator/js/spec.js');
+  const a = S.fromSeed(1234); a.name = 'Captain Pip'; a.hair.style = 'short02'; a.hair.color = '#b9572a'; a.outfit.mode = 'whole'; a.outfit.outfit = 'male_casualsuit06'; a.outfit.tint = 'none'; a.macro.gender = 1;
+  const b = S.fromSeed(777); b.name = 'Auntie Jo'; b.macro.gender = 0; b.hair.style = 'bob01'; b.hair.color = '#cfa86c'; b.outfit.mode = 'mix'; b.outfit.top = 'joepal_crude_t-shirt_female'; b.outfit.topTint = '#3f6fb5'; b.outfit.bottom = 'toigo_wool_pants';
+  localStorage.setItem('character-creator-v1', JSON.stringify({ characters: [{ id: 'x1', name: 'Captain Pip', spec: a, code: S.toCode(a), thumb: null }] }));
+  return { codeB: S.toCode(b) };
+})()`);
+await clickCast('/From the Character Creator/');
+await pg.waitForSelector('#cast .cast-pick');
+await pg.screenshot({ path: path.join(OUT, '25-creator-pick.png') });
+await pg.click('#cast .cast-pick');
+await clickCast('/Save/');
+await pg.waitForFunction(() => /Captain Pip/.test(document.querySelector('#cast').textContent) && !document.querySelector('#cast select'), null, { timeout: 10000 });
+await clickCast('/From the Character Creator/');
+await pg.fill('#cast-code', saved.codeB);
+await pg.click('#cast-code-add');
+await pg.waitForSelector('#cast select');
+await pg.screenshot({ path: path.join(OUT, '26-creator-code.png') });
+await clickCast('/Save/');
+await pg.waitForFunction(() => /Auntie Jo/.test(document.querySelector('#cast').textContent) && !document.querySelector('#cast select'), null, { timeout: 10000 });
+check(true, 'choosing a character saved in the Character Creator, and one from its code');
+await pg.screenshot({ path: path.join(OUT, '27-your-people.png') });
 await clickCast('/Done/');
 await ev(`${G}.newCase({ difficulty: 'easy', useCast: true, seed: 99 })`);
 await pg.waitForFunction(() => __sherlock.game.stage === 'intro', null, { timeout: 60000 });
-const rose = await ev(`(() => { const P = ${G}.people.find((Q) => Q.info.cast); return P ? { i: P.info.i, photo: !!P.photo, victim: P.info.i === ${G}.m.victim, x: P.holder.position.x, z: P.holder.position.z, yaw: P.yaw } : null; })()`);
+const rose = await ev(`(() => { const P = ${G}.people.find((Q) => Q.info.castKind === 'photo'); return P ? { i: P.info.i, photo: !!P.photo, victim: P.info.i === ${G}.m.victim, x: P.holder.position.x, z: P.holder.position.z, yaw: P.yaw } : null; })()`);
 check(rose && rose.photo && !rose.victim, 'your person is on the train with their photo face, and isn\'t the victim');
+const mine = await ev(`${G}.people.filter((P) => P.info.castKind === 'creator').map((P) => ({ name: P.info.name, hair: P.info.hair, coat: P.info.coat, female: P.info.female, band: P.info.heightBand, h: P.height, victim: P.info.i === ${G}.m.victim, sameSpec: JSON.stringify(P.c.spec.macro) === JSON.stringify(${G}.specs.people[P.info.i].macro) }))`);
+const pip = mine.find((x) => x.name === 'Captain Pip'), jo = mine.find((x) => x.name === 'Auntie Jo');
+check(pip && jo && !pip.victim && !jo.victim && pip.sameSpec && jo.sameSpec, `your creator characters are in the mystery as you made them (${mine.map((x) => x.name).join(', ')})`);
+check(pip && pip.hair === 'red' && pip.coat === 'white' && !pip.female && jo && jo.hair === 'blonde' && jo.coat === 'blue' && jo.female, 'their clues are read from them (hair, clothes, man or woman)');
+const { bandOf } = await import(pathToFileURL(path.join(ROOT, 'experiments/sherlock/js/wardrobe.js')).href).catch(() => ({}));
+check(mine.every((x) => !bandOf || x.band === bandOf(x.female, x.h)), 'their height clue fits how tall they really are');
 await ev(`__sherlock.closePanels(); ${G}.blackout(true)`); await ev('__sherlock.advance(4)');
 if (rose){
   await ev(`__sherlock.standAt(${rose.x + Math.sin(rose.yaw) * 0.9}, ${rose.z + Math.cos(rose.yaw) * 0.9}, ${rose.yaw + Math.PI}); __sherlock.player.pitch = 0.05`);
@@ -324,24 +423,10 @@ if (rose){
   await ev(`${G}.personPanel(${G}.people[${rose.i}])`); await shot('24-photo-portrait'); await ev('__sherlock.closePanels()');
 }
 
-// ---------- the notebook's reasoning agrees with the answer ----------
-// with every clue found, the notebook rules out every innocent person and never the murderer
-{
-  const n = FULL ? 12 : 3;
-  const bad = await ev(`(async () => { const G = __sherlock.game, out = [];
-    for (const d of ['easy', 'medium', 'hard']) for (let s = 1; s <= ${n}; s++){
-      await G.newCase({ difficulty: d, seed: 5000 + s * 13 }); __sherlock.closePanels();
-      const k = G.kase; for (const id of ['body', 'body-look', 'note', 'weapon-print', 'foot', 'fibre', 'conductor']) k.learn(id);
-      for (const p of k.suspects) for (const f of ['where', 'heard', 'victim', 'prints', 'shoes', 'look']) k.learn('p' + p.i + '-' + f);
-      for (const p of k.suspects){ const r = k.reasons(p); const isM = p.i === G.m.murderer; if (isM ? r.out.length : !r.out.length) out.push(d + ' ' + s + ' ' + p.name + (isM ? ' (murderer) ruled out: ' + r.out : ' not ruled out')); }
-    } return out; })()`);
-  check(!bad.length, `with every clue found, the notebook rules out each innocent person and not the murderer (${3 * n} cases)${bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''}`);
-}
-
 // ---------- memory: several cases come and go ----------
 const mem = () => ev('({ g: __sherlock.renderer.info.memory.geometries, t: __sherlock.renderer.info.memory.textures })');
 // (the same cases twice: the first time round loads people's bodies for the first time)
-const churn = async () => { for (let k = 0; k < 4; k++){ await ev(`${G}.newCase({ difficulty: ['easy','medium','hard'][${k} % 3], seed: ${100 + k}, location: ['train','manor','ship','train'][${k}] })`); await ev(`__sherlock.closePanels(); ${G}.blackout(true); __sherlock.advance(4); __sherlock.renderNow()`); } };
+const churn = async () => { for (let k = 0; k < 3; k++){ await ev(`${G}.newCase({ difficulty: ['easy','medium','hard'][${k} % 3], seed: ${100 + k}, location: ['train','manor','ship'][${k}] })`); await ev(`__sherlock.closePanels(); ${G}.blackout(true); __sherlock.advance(4); __sherlock.renderNow()`); } };
 await churn(); const m0 = await mem();
 await churn(); const m1 = await mem();
 check(m1.g <= m0.g + 5 && m1.t <= m0.t + 3, `memory stays flat over several cases in different places (geometries ${m0.g} → ${m1.g}, textures ${m0.t} → ${m1.t})`);

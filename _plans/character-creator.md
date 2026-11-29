@@ -264,3 +264,28 @@ heading was cut off).
   nearest body vertex's. Test: every one of the 146 parts is fitted to the body and checked for
   stretched triangles.
 - Seeds and codes unchanged (new controls at the end, a random person keeps the original hair).
+
+## Version 1.6: for games with several people at once (Sherlock)
+
+Sherlock now makes all its people with the creator, eight at once, on an iPad or a Quest. That needed:
+
+- **A shared-texture fix.** `looks.js` let go of textures "nobody wears any more", but it decided that
+  per character: with several characters, finishing one freed the skin or hair textures the others were
+  still wearing. Textures are shared between characters (one cache), so the check now goes over every
+  live character's materials (a registry of live looks), plus the textures any of them is still in the
+  middle of loading (noted by name before the fetch: one character can be between fetching a texture
+  and wearing it when another finishes). All of that is worked out after every fetch has settled, with
+  nothing awaited in between. Disposing a character also lets its textures go if nobody else wears them.
+- **"Game" quality**: `createCharacter(spec, { quality: 'game' })`. The 2048 px skin photo is shrunk to
+  1024 px (16 MB on the graphics card becomes 4 MB; clothes and hair were already 1024), every material
+  is a plain standard one (no sheen, clearcoat or hair anisotropy), no pore or fabric normal maps, no
+  ambient-occlusion maps, and hair is drawn once (solid with alpha-to-coverage) instead of twice (the
+  soft blended layer is left out). The designer itself still uses 'full'.
+- **Gestures**: `c.gesture('agree')` (a nod) and `c.gesture('headShake')`, played by `update()` after the
+  idle pose (which is set afresh from the rest pose every frame), as extra turns of the neck and head
+  that ease in and out (about a second).
+- **Height without building**: `bodyHeight(data, shape)` in `mh.js` shapes only the body's vertices and
+  measures it; `fitHeight(spec, metres)` (character.js) finds the step of the height slider that comes
+  closest to an exact height (a binary search over its 200 steps, a few millimetres each) and returns
+  the spec; `specHeight(spec)` says how tall a spec stands. Sherlock's height clue is an exact figure.
+- Nothing about the controls, presets or `randomize()` changed: codes and seed numbers are the same.

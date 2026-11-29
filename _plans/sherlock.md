@@ -45,15 +45,34 @@ furniture are rectangles for walking into: tall ones (walls) stop your real head
 brightens) and four point lights that follow you to the nearest lamps; the lamps' glow is one shared
 material, so the blackout turns every lamp off at once.
 
-## The people (people.js)
+## The people (people.js, wardrobe.js)
 
-The same 18 Rocketbox avatars as MSB, Alien Hunter and Fantasy Theme Park (realistic, rigged, with idle,
-walk, nod and head-shake animations). A mystery loads only the eight it needs (seven passengers and the
-conductor); the service worker saves all 18 for playing offline. People are shorter or taller than their
-avatar (a clue), wear their job's hat (a chef's toque, a baker's cap, a mechanic's flat cap, a
-gardener's straw hat, a fisher's bucket hat, a painter's beret, a beekeeper's veiled hat, the
-conductor's peaked cap), turn to look at you when you come near, nod when they answer and shake their
-heads when they deny something. The victim lies on the floor, face up.
+Since 1.2 everyone is made by the Character Creator (`/experiments/character-creator/`, its "game"
+quality): a new face and body for every person in every mystery, and nobody has to design anyone.
+
+- **Made-up people** start from the creator's random person for their own seed number (from the
+  mystery's seed), then take on what the clues say about them (`wardrobe.js specFor`): man or woman (the
+  seed's own leaning kept on the right side), their age (grey hair goes with 56 to 76), a plain hair
+  style in exactly their hair colour, a plain top in exactly their clothes colour, dark trousers, shoes
+  that suit their soles (boots, wellies, trainers, smooth leather, a small heel, clogs). The creator's own
+  tint leaves a floor of grey (black came out mid-grey), so the top's colour is then set exactly
+  (`recolour`: the colour wanted divided by the top's own colour underneath). Their height slider is set
+  with the creator's `fitHeight` so they stand exactly as tall as their height clue (1.66 m for a woman,
+  1.78 m for a man, times 0.94 short / 1 / 1.07 tall), to the centimetre.
+- **The wardrobe** is a short fixed list (bounded for the offline copy, and suitable for children): a
+  polo shirt or a tucked T-shirt, wool or cargo trousers, ten hair styles, eleven pairs of shoes, and a
+  suit for the butler. Every top was tried with every bottom on men and women: the "crude" T-shirts and
+  the long skirt let the trousers or a waistband show through at the hem (one left a gap at the waist),
+  so they're out.
+- **The staff**: the conductor and the captain in a navy (or white) polo and navy trousers, the butler in
+  a suit, with their own hats.
+- **A Person** holds the creator's Character: holder (where they stand, which way they face) > tilt (lying
+  down) > the character's root (which the creator keeps with its feet on the floor, never moved here).
+  They breathe, blink and look at you when you come close (the creator's update), nod and shake their
+  heads (its gestures), wear their profession's hat (Sherlock's own hats, on the head bone, placed from
+  the measured top of the head). The victim lies on the floor, face up, and isn't updated any more.
+- **Saved**: the whole mystery and everyone's spec go into the save, so a case comes back with the same
+  faces even if the mystery maker or the wardrobe changes later.
 
 The notebook shows everyone's face: each person is drawn once into a small picture (a camera that only
 sees layer 5, with its own lights), done before the victim falls.
@@ -235,3 +254,46 @@ train).
 - A person's page, when you're far away, has "📍 Show me where"; up close, before you've taken their
   prints, a tip explains the button.
 - The test checks all of this (the report, written down so it can't come back).
+
+## Version 1.2: everyone made by the Character Creator
+
+The user asked for the people to come from the Character Creator instead of the 18 Rocketbox models:
+a generated cast that fits the clues, and characters they made themselves.
+
+- **A generated cast every mystery** (see "The people" above). The mystery maker no longer picks from 18
+  fixed bodies, so gender, hair colour, clothes colour and height are now free traits it sets to fit the
+  clues (each innocent loner like the murderer except in their own clues): it needs fewer tries (Hard:
+  at most 8 instead of 15). Hair and clothes colours are mapped to the creator's (`HAIR_SPEC`,
+  `COAT_SPEC`) and checked by the test on the built people (the hair colour in the spec, the top's real
+  material colour) and by eye in screenshots of the whole cast.
+- **Your own Character Creator characters** (cast.js, "Add your own people" → "From the Character
+  Creator"): the characters saved in the creator on this device (it shares this site's storage), a pasted
+  character code (CC2-...) or seed number, or the creator's QR code scanned with the camera (its own
+  scanner, share.js, with jsQR where the browser can't read QR codes itself). They come exactly as made;
+  the mystery takes their clue traits from them (`traitsOf`): man or woman, hair colour (nearest of the
+  five, or none: then the hair clue can't point at them), clothes colour (the top's tint, or what the
+  untinted outfit looks like), and the height band of their real height (half way between the figures).
+  Like photo people's fixed hair and height before, the mystery either fits round them or tries again.
+  The height shown in the notebook is how tall they really are.
+- **Photo people** keep their photo heads, on a creator body now: man or woman and a clothes colour
+  (chosen in the editor in place of the 18 bodies; a photo person saved before keeps the gender and
+  clothes colour of the body they chose). The creator's head is shrunk to nothing on its bone (every
+  frame, after the creator's update sets it back) and the photo head rides on an anchor that undoes the
+  shrink.
+- **The Rocketbox models are gone** from Sherlock (nothing uses them; 18 MB less to save offline). The
+  offline copy now has the creator's code and the data the cast wears (`CC_DATA` in sw.js, written by
+  `_tools/sherlock/creator-files.py` from the wardrobe: 120 files, 15 MB), and the service worker
+  answers for the creator's folder too (a page it controls asks it for everything). Characters of your
+  own wearing other clothes are saved the first time they're fetched.
+- **Versions across games**: the page's import map gives each creator module the creator's own version
+  (`?v=1.6`), and so do its data addresses (mh.js adds its own ?v); the service worker's `CC_V` matches.
+  The test checks all three agree with the creator's page.
+- **Creator changes** (its 1.6, see `_plans/character-creator.md`): game quality, gestures, exact
+  heights, and the shared-texture fix (it freed textures other characters were still wearing).
+- **Saves**: a case begun before 1.2 had the old people and can't be made the same, so it's closed with
+  a message; from now on the whole mystery and everyone's spec are saved.
+- Tests added: the generated cast builds; every suspect's height (to 1 cm), hair, clothes colour and
+  gender match their clues; seven different faces; a nod and a head shake turn the head and stop; a
+  character saved in the creator and one pasted as a code can be chosen and appear in the mystery, as
+  made, with their clues read from them; memory stays flat over mysteries in all three places; the
+  notebook-reasoning check now runs on 180 cases in Node (no characters needed).

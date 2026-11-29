@@ -65,10 +65,10 @@ export class Case {
 
   // ---------- people ----------
   lookText(p){
-    const A = p.avatar;
-    return `${p.name}: ${PROF[p.prof].name.toLowerCase()}. ${cap(HEIGHTS[p.heightBand])} (${this.heightM(p)} m). ${cap(p.hair)} hair${p.photo ? '' : A === 4 || A === 6 ? ' (under a headscarf)' : ''}, ${p.coat} clothes. On their hands and clothes: ${PROF[p.prof].trace}.`;
+    return `${p.name}: ${PROF[p.prof].name.toLowerCase()}. ${cap(HEIGHTS[p.heightBand])} (${this.heightM(p)} m). ${p.hair === 'none' ? 'No hair' : cap(p.hair) + ' hair'}, ${p.coat} clothes. On their hands and clothes: ${PROF[p.prof].trace}.`;
   }
-  heightM(p){ const base = p.female ? 1.66 : 1.78, k = { short: 0.94, medium: 1, tall: 1.07 }[p.heightBand]; return (base * k).toFixed(2); }
+  // how tall they really are (as built: made-up people are made exactly this tall), or what the clue says
+  heightM(p){ if (p.heightM) return p.heightM.toFixed(2); const base = p.female ? 1.66 : 1.78, k = { short: 0.94, medium: 1, tall: 1.07 }[p.heightBand]; return (base * k).toFixed(2); }
   shoeText(p){ return `${p.name.split(' ')[0]} wears ${SOLES[p.sole]}, size ${p.shoe}.`; }
   printOf(p){ return { pattern: p.pattern, seed: this.m.seed * 31 + p.i }; }
   // the weapon's print as you see it (the murderer's, maybe only part of it)
@@ -161,7 +161,7 @@ export class Case {
         print: `${first(p)}'s fingerprints don't match the one on the ${this.weapon.name.replace(/^an? /, '')}.`,
         foot: `${first(p)}'s shoes don't match the footprints.`,
         trace: `The ${PROF[m.clues.trace.prof].trace} on the coat doesn't come from a ${PROF[p.prof].name.toLowerCase()}'s work.`,
-        hair: `${first(p)}'s hair is ${p.hair}, not ${m.clues.hair.colour}.`,
+        hair: `${first(p)}'s hair is ${p.hair === 'none' ? 'not there at all' : p.hair}, not ${m.clues.hair.colour}.`,
         fibre: `${first(p)}'s clothes are ${p.coat}, not ${m.clues.fibre.colour}.`,
         direction: `The footsteps went towards ${m.clues.direction ? this.L.dir[m.clues.direction.dir] : ''}, but ${first(p)} was in ${placeName(p.place, this.L)}.`,
         height: `The figure in the lightning was ${HEIGHTS[m.clues.height.band]}. ${first(p)} is ${HEIGHTS[p.heightBand]}.`,

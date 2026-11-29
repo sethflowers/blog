@@ -6,20 +6,35 @@
 //   soft  "animated film": the same, but the skin's texture is blurred smooth and a little warmer
 //   toon  flat bands of light and dark outlines
 //   clay  everything one matte clay colour, to see the shapes
-// Textures are loaded once and shared; materials are made once per style and recoloured.
+// Textures are loaded once and shared between characters; materials are made once per style and recoloured.
+// Quality: 'full' (the designer) or 'game' (several people at once, in a game or on a headset: the
+// 2048 px skin photo shrunk to 1024 px, plain standard materials, no pores, no fabric bumps, and hair
+// drawn once instead of twice).
 import * as THREE from 'three';
 import { dataURL } from './mh.js';
 import { hexToRgb, clamp } from './util.js';
 
 const loader = new THREE.TextureLoader();
 const texCache = new Map();
-export function loadTex(file, srgb = true){
-  const key = file + (srgb ? '' : ':lin');
+// max: shrink pictures bigger than this many pixels across (game quality: the skins)
+const texKey = (file, srgb, max) => file + (srgb ? '' : ':lin') + (max ? ':' + max : '');
+export function loadTex(file, srgb = true, max = 0){
+  const key = texKey(file, srgb, max);
   if (!texCache.has(key)) texCache.set(key, new Promise((res) => {
-    loader.load(dataURL('tex/' + file), (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; res(t); }, undefined, () => res(null));
+    loader.load(dataURL('tex/' + file), (t) => {
+      if (max && t.image && t.image.width > max){
+        const c = document.createElement('canvas'); c.width = c.height = max;
+        c.getContext('2d').drawImage(t.image, 0, 0, max, max);
+        t = new THREE.CanvasTexture(c);
+      }
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = max ? 4 : 8; res(t);
+    }, undefined, () => res(null));
   }));
   return texCache.get(key);
 }
+// every character's looks that are alive: a texture is only let go of when none of them wears it
+// (or is about to: one may still be loading its textures when another finishes)
+const LIVE = new Set();
 export const texturesLoaded = () => texCache.size;
 
 // sRGB hex -> linear rgb
@@ -125,17 +140,20 @@ export function outlineMaterial(width){
 
 const CLAY = '#c8a68c';
 export class Looks {
-  constructor(){ this.mats = new Map(); this.style = null; }
+  constructor(quality = 'full'){ this.mats = new Map(); this.style = null; this.game = quality === 'game'; this.loading = new Set(); }
+  // (the texture's name is noted before it's fetched, so it can't be let go of in the meantime)
+  async tex(file, srgb = true, max = 0){ this.loading.add(texKey(file, srgb, max)); return loadTex(file, srgb, max); }
   mat(key, make){
     if (!this.mats.has(key)) this.mats.set(key, make());
     return this.mats.get(key);
   }
   // the materials for this character's look (async: the first time a texture is needed it's fetched)
   async apply(human, spec, manifest){
-    const style = spec.style.render, real = style === 'real', soft = style === 'soft', toon = style === 'toon', clay = style === 'clay';
+    const style = spec.style.render, real = style === 'real', soft = style === 'soft', toon = style === 'toon', clay = style === 'clay', game = this.game;
+    this.human = human; LIVE.add(this);
     if (this.style !== style){ for (const m of this.mats.values()) m.dispose(); this.mats.clear(); this.style = style; }
     const skinDef = pickSkin(spec, manifest);
-    const [skinMap] = await Promise.all([loadTex(skinDef.tex)]);
+    const [skinMap] = await Promise.all([this.tex(skinDef.tex, true, game ? 1024 : 0)]);
     // the skin's tone: the chosen colour over the photo's own average (so its detail stays)
     const mean = skinDef.mean.map(lin);
     // the tone: chosen, or (auto) the photos' own colours blended by ancestry
@@ -144,7 +162,7 @@ export class Looks {
     const skin = this.mat('skin', () => {
       if (clay) return new THREE.MeshStandardMaterial({ color: CLAY, roughness: 0.85 });
       if (toon){ const m = new THREE.MeshToonMaterial({ gradientMap: ramp() }); blurMap(m, 3.5); return m; }
-      const m = new THREE.MeshPhysicalMaterial({ sheenColor: new THREE.Color(0.85, 0.32, 0.25), sheenRoughness: 0.45, specularIntensity: 0.5 });
+      const m = game ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheenColor: new THREE.Color(0.85, 0.32, 0.25), sheenRoughness: 0.45, specularIntensity: 0.5 });
       patch(m, { blur: soft ? 3.0 : 0, sss: true });
       return m;
     });
@@ -154,10 +172,11 @@ export class Looks {
       skin.color.setRGB(...toneMul);
       if (soft) skin.color.multiplyScalar(1.04);
     }
-    if (real){
+    if (real && game){ skin.roughness = 0.72 - 0.32 * spec.skin.shine; skin.normalMap = null; }
+    else if (real){
       skin.normalMap = pores(); skin.normalScale.setScalar(0.12 + 0.45 * spec.skin.pores);
       skin.roughness = 0.72 - 0.32 * spec.skin.shine; skin.sheen = 0.3;
-    } else if (soft){ skin.roughness = 0.55 - 0.2 * spec.skin.shine; skin.sheen = 0.5; skin.normalMap = null; }
+    } else if (soft){ skin.roughness = 0.55 - 0.2 * spec.skin.shine; if (!game) skin.sheen = 0.5; skin.normalMap = null; }
     skin.needsUpdate = true;
     human.body.material = skin;
     // the parts
@@ -165,12 +184,12 @@ export class Looks {
     for (const [id, part] of human.parts){
       if (!part.mesh.visible) continue;
       const d = part.def, k = d.kind;
-      const tex = d.tex.map ? await loadTex(d.tex.map) : d.proc ? strandTex() : null;
+      const tex = d.tex.map ? await this.tex(d.tex.map) : d.proc ? strandTex() : null;
       let m;
       if (k === 'eyes'){
         const eye = manifest.eyes.find((e) => e.id === spec.eyes.color) || manifest.eyes[0];
-        const map = await loadTex(eye.tex);
-        m = this.mat('eyes', () => (toon ? new THREE.MeshToonMaterial({ gradientMap: ramp() }) : new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02 })));
+        const map = await this.tex(eye.tex);
+        m = this.mat('eyes', () => (toon ? new THREE.MeshToonMaterial({ gradientMap: ramp() }) : game ? new THREE.MeshStandardMaterial({ roughness: 0.2 }) : new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02 })));
         m.map = map; m.alphaTest = 0.5; m.color.set(clay ? '#f0f0f0' : '#ffffff'); if ('envMapIntensity' in m) m.envMapIntensity = 2.2;
       } else if (k === 'brows' || k === 'lashes'){
         m = this.mat(k + id, () => {
@@ -184,7 +203,7 @@ export class Looks {
         part.mesh.renderOrder = 5;
       } else if (k === 'hair' || k === 'beard'){
         m = this.mat('hair' + id, () => {
-          const mm = clay ? new THREE.MeshStandardMaterial({ roughness: 0.8 }) : toon ? new THREE.MeshToonMaterial({ gradientMap: ramp() })
+          const mm = clay || game ? new THREE.MeshStandardMaterial({ roughness: clay ? 0.8 : 0.55 }) : toon ? new THREE.MeshToonMaterial({ gradientMap: ramp() })
             : new THREE.MeshPhysicalMaterial({ roughness: 0.5, sheen: 0.25, sheenRoughness: 0.4, specularIntensity: 0.45, anisotropy: 0.85, anisotropyRotation: Math.PI / 2 });
           mm.side = THREE.DoubleSide; mm.alphaTest = 0.5; mm.alphaToCoverage = true;
           return mm;
@@ -194,19 +213,21 @@ export class Looks {
         m.color.setRGB(...hc.map((v) => v / (d.gray || 0.3)));
         if (m.sheenColor){ m.sheen = 0.35; m.sheenColor.setRGB(...hc.map((v) => Math.min(1, v * 1.5 + 0.04))); }
         m.normalMap = null;   // (some styles' normal maps made the strands look like chrome)
-        // and a soft blended layer for the wispy ends
-        softLayer(part, m, this.mat('hairsoft' + id, () => { const mm = m.clone(); mm.alphaToCoverage = false; mm.alphaTest = 0.04; mm.transparent = true; mm.depthWrite = false; return mm; }));
+        // and a soft blended layer for the wispy ends (not in game quality: hair is drawn once)
+        if (game){ if (part.soft){ part.soft.removeFromParent(); part.soft = null; } }
+        else softLayer(part, m, this.mat('hairsoft' + id, () => { const mm = m.clone(); mm.alphaToCoverage = false; mm.alphaTest = 0.04; mm.transparent = true; mm.depthWrite = false; return mm; }));
       } else {
         const fabric = k === 'outfit' || k === 'hat' || k === 'shoes' || k === 'top' || k === 'bottom';
         m = this.mat('p' + id, () => {
           if (clay) return new THREE.MeshStandardMaterial({ color: CLAY, roughness: 0.85 });
           if (toon){ const mm = new THREE.MeshToonMaterial({ gradientMap: ramp() }); blurMap(mm, 1.5); return mm; }
+          if (game) return new THREE.MeshStandardMaterial({ roughness: k === 'teeth' ? 0.3 : fabric ? 0.85 : 0.5 });
           return new THREE.MeshPhysicalMaterial({ roughness: k === 'teeth' ? 0.3 : fabric ? 0.85 : 0.5, sheen: fabric ? 0.4 : 0, sheenRoughness: 0.8, sheenColor: new THREE.Color(1, 1, 1) });
         });
         if (!clay){
           m.map = tex;
-          if (d.tex.normal && real){ m.normalMap = await loadTex(d.tex.normal, false); }
-          if (d.tex.ao && !toon){ const ao = await loadTex(d.tex.ao, false); ao.channel = 0; m.aoMap = ao; m.aoMapIntensity = 0.8; }
+          if (d.tex.normal && real && !game){ m.normalMap = await this.tex(d.tex.normal, false); }
+          if (d.tex.ao && !toon && !game){ const ao = await this.tex(d.tex.ao, false); ao.channel = 0; m.aoMap = ao; m.aoMapIntensity = 0.8; }
           const tint = { outfit: spec.outfit.tint, shoes: spec.outfit.shoeTint, hat: spec.outfit.hatTint, top: spec.outfit.topTint, bottom: spec.outfit.bottomTint }[k] || null;
           if (tint && tint !== 'none') m.color.setRGB(...linHex(tint).map((v) => Math.min(1.6, 0.25 + v * 1.6))); else m.color.set('#ffffff');
         }
@@ -220,14 +241,28 @@ export class Looks {
       m.needsUpdate = true;
       part.mesh.material = m;
     }
-    // let go of textures nobody wears any more (a 2048 px skin is 16 MB on the graphics card)
-    const used = new Set();
-    for (const m of [human.body.material, ...human.allMeshes().map((x) => x.material)]) for (const k of ['map', 'normalMap', 'aoMap']) if (m && m[k]) used.add(m[k]);
-    for (const [key, pr] of texCache){ const t = await pr; if (t && !used.has(t) && t !== poreTex && t !== strands){ t.dispose(); texCache.delete(key); } }
+    // let go of textures nobody wears any more (a 2048 px skin is 16 MB on the graphics card): nobody
+    // means no character at all, not just this one (a game has several at once)
+    this.loading.clear();
+    freeUnused();
     // toon outlines
     human.setOutlines(toon ? 0.0012 + 0.0035 * spec.style.outline : 0, () => this.mat('outline', () => outlineMaterial(0.003)));
   }
-  dispose(){ for (const m of this.mats.values()) m.dispose(); this.mats.clear(); }
+  dispose(){ for (const m of this.mats.values()) m.dispose(); this.mats.clear(); LIVE.delete(this); this.human = null; freeUnused(); }
+}
+async function freeUnused(){
+  const list = [...texCache], ts = await Promise.all(list.map(([, pr]) => pr));
+  // (then all at once, with nothing awaited in between)
+  const used = new Set(), keys = new Set();
+  for (const L of LIVE){
+    for (const k of L.loading) keys.add(k);
+    const h = L.human; if (!h) continue;
+    for (const m of [h.body.material, ...h.allMeshes().map((x) => x.material)]) for (const k of ['map', 'normalMap', 'aoMap']) if (m && m[k]) used.add(m[k]);
+  }
+  list.forEach(([key, pr], i) => {
+    const t = ts[i];
+    if (t && !used.has(t) && !keys.has(key) && t !== poreTex && t !== strands && texCache.get(key) === pr){ t.dispose(); texCache.delete(key); }
+  });
 }
 // hair is drawn twice: solid where it's thick (so it sorts itself), then blended at the ends
 function softLayer(part, solid, soft){
