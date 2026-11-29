@@ -36,10 +36,10 @@ export class Game {
   // ---------- setting up a case ----------
   async newCase({ difficulty = 'medium', useCast = false, seed, location = 'train' } = {}){
     const cast = useCast ? (await listCast()).filter((p) => p.kind === 'creator' ? !!p.spec : p.photos && p.photos.front) : [];
-    // (your creator characters' clue traits are read from them: their height needs the creator's data)
-    if (cast.some((p) => p.kind === 'creator')){ this.app.loadingMsg('Getting everyone ready…'); await loadPeopleData(); }
+    // (designed people's clue traits are read from them: their height needs the creator's data)
+    if (cast.some((p) => p.kind === 'creator' || p.bodySpec)){ this.app.loadingMsg('Getting everyone ready…'); await loadPeopleData(); }
     const info = [];
-    for (const c of cast) info.push(await castInfo(c, c.kind === 'creator' ? await specHeight(c.spec) : 0));
+    for (const c of cast) info.push(await castInfo(c, c.kind === 'creator' ? await specHeight(c.spec) : c.bodySpec ? await specHeight(c.bodySpec) : 0));
     seed = seed ?? (Math.floor(Math.random() * 1e9) + 1);
     const m = makeMystery({ seed, difficulty, cast: info, location });
     await this.setup(m, null, { seed, difficulty, cast: info, location });
@@ -86,7 +86,7 @@ export class Game {
     const proxy = (P, id) => { P.proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 8).translate(0, 0.85, 0), new THREE.MeshBasicMaterial()); P.proxy.visible = false; P.proxy.userData.item = id; P.holder.add(P.proxy); };
     this.people = [];
     for (const p of m.people){
-      const P = await Person.create({ spec: this.specs.people[p.i], p, keepColours: p.castKind === 'creator', hat: PROF[p.prof].hat, photoHead: heads[p.i] || null });
+      const P = await Person.create({ spec: this.specs.people[p.i], p, keepColours: p.castKind === 'creator' || !!p.designed, hat: hasHat(this.specs.people[p.i]) ? null : PROF[p.prof].hat, photoHead: heads[p.i] || null });
       P.info = p; p.heightM = P.height; app.train.group.add(P.holder); proxy(P, 'person:' + p.i);
       this.people.push(P); say(this.people.length);
     }
@@ -121,6 +121,7 @@ export class Game {
     for (const p of m.people){
       let spec;
       if (p.castKind === 'creator'){ const c = cast.find((x) => x.id === p.cast); spec = c ? c.spec : specFor({ ...p, seed: 7 + p.i }); }
+      else if (p.designed && cast.find((x) => x.id === p.cast && x.bodySpec)) spec = cast.find((x) => x.id === p.cast).bodySpec;
       else {
         spec = specFor(p.cast ? { ...p, seed: photoSpecSource(p) } : p);
         spec = (await fitHeight(spec, heightFor(p.female, p.heightBand))).spec;
@@ -528,6 +529,8 @@ export class Game {
     app.refreshHUD();
   }
 }
+// (someone designed with a hat of their own keeps it, instead of their job's)
+const hasHat = (spec) => !!(spec && spec.outfit && spec.outfit.hat && spec.outfit.hat !== 'none');
 function placeCarZ(app, z){ const c = app.train.carAt(z); return c ? (c.i ?? 99) : -1; }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function fmtTime(s){ s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }

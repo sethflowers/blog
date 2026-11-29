@@ -289,3 +289,23 @@ Sherlock now makes all its people with the creator, eight at once, on an iPad or
   closest to an exact height (a binary search over its 200 steps, a few millimetres each) and returns
   the spec; `specHeight(spec)` says how tall a spec stands. Sherlock's height clue is an exact figure.
 - Nothing about the controls, presets or `randomize()` changed: codes and seed numbers are the same.
+
+## Version 1.7: the designer inside other games
+
+Games should have character creators, and Sherlock is the first. Rather than rebuild the designer in
+each game, a game opens this one, the whole of it, over itself:
+
+- **`embed.js`**: `const got = await openCreator({ spec | code, name, note, tab, onOpen, onClose })`. It
+  puts the designer page in a full-screen frame over the game (its panels, styles and 3D studio can't
+  clash with the game's) and resolves with `{ spec, code, name, thumb }` when ✓ Done is pressed, or null
+  for ✕. No spec or code: a new random person. The game should stop drawing its own scene meanwhile
+  (onOpen / onClose): two 3D views at once is a lot for a tablet.
+- **Embedded mode** (`?embed=1`): no title screen; it waits for the game's `cc-open` message (a spec, a
+  code, or a random person; a note shown as a message; which tab), then goes straight into the designer.
+  ☰ becomes ✓ Done (it frames the head, takes a picture, and sends the person back) and ✕ is added. It
+  shares "My characters" (💾 Save still adds to them) but never touches the standalone designer's work in
+  progress: only the saved characters are written back (merged into a fresh read of the save).
+- Screen only for now (the game's choice: VR inside a game can come later).
+- A game that opens it should register the creator's service worker too, so the designer works offline.
+- The creator's test opens it embedded: straight into the designer, ✓ Done hands the person back with a
+  picture, and the standalone save's work in progress is unchanged.

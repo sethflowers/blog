@@ -419,6 +419,23 @@ if (IWER){
   check(await ev('__cc.mode') === 'title', 'leaving VR goes back to the title');
 }
 
+// inside a game (?embed=1, as embed.js opens it): straight into the designer, ✓ Done, the standalone
+// designer's work in progress left alone
+{
+  const before = await ev(`JSON.stringify(JSON.parse(localStorage.getItem('character-creator-v1') || '{}').current || null)`);
+  const ep = await ctx.newPage();
+  ep.on('pageerror', (e) => errors.push('embed: ' + e.message));
+  await ep.goto(BASE + '?embed=1');
+  await ep.waitForFunction(() => window.__cc && window.__cc.EMBED, null, { timeout: 120000 });
+  await ep.evaluate(() => { window.__cc.noThumbs = true; window.postMessage({ type: 'cc-open', code: '1234', note: 'Make someone' }, location.origin); });
+  await ep.waitForFunction(() => window.__cc.mode === 'screen' && window.__cc.spec.seed === 1234 && !window.__cc.building, null, { timeout: 120000 });
+  const ok = await ep.evaluate(() => document.getElementById('title').classList.contains('hidden') && /Done/.test(document.getElementById('b-home').textContent) && !!document.getElementById('b-cancel'));
+  const got = await ep.evaluate(() => new Promise((res) => { addEventListener('message', (e) => { if (e.data && e.data.type === 'cc-done') res(e.data); }); window.__cc.embedDone(); }));
+  const after = await ep.evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('character-creator-v1') || '{}').current || null)`);
+  check(ok && got.spec && got.spec.seed === 1234 && got.code && got.thumb && after === before, 'inside a game: straight into the designer with ✓ Done, which hands the person back (with a picture), leaving the designer\'s own work alone');
+  await ep.close();
+}
+
 check(errors.length === 0, 'no errors in the console' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 console.log(`${failures ? failures + ' FAILED' : 'all passed'} in ${Math.round((Date.now() - T0) / 1000)} s; screenshots in ${OUT}`);
 await browser.close(); server.close();

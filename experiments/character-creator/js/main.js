@@ -4,6 +4,9 @@
 //  - iPad / computer: drag to turn the person, pinch or the wheel to zoom, the camera frames what
 //    you're editing. Ctrl+Z / Ctrl+Y undo and redo.
 //  - VR: the person life-size in front of you, the same panel as a board beside them.
+//  - Inside a game (?embed=1, opened by embed.js): no title screen, straight into the designer; ✓ Done
+//    hands the person back to the game, ✕ cancels. It shares the saved characters ("My characters")
+//    but leaves the standalone designer's work in progress alone.
 import * as THREE from 'three';
 import { Studio, LIGHTS } from './studio.js';
 import { Character, loadCharacterData, SAVE_KEY } from './character.js';
@@ -17,6 +20,8 @@ if (window.__loading) await window.__loading();
 
 const $ = (id) => document.getElementById(id);
 const VERSION = document.body.dataset.version || '';
+const EMBED = new URLSearchParams(location.search).has('embed');
+if (EMBED) document.body.classList.add('embedded');
 
 // ---------- the studio and the person ----------
 const studio = new Studio();
@@ -32,7 +37,11 @@ function load(){
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') return { characters: [], ...s, characters: (s.characters || []).map((c) => ({ ...c, spec: upgrade(c.spec) })) }; } catch (e) { /* a broken save starts afresh */ }
   return { characters: [] };
 }
-function store(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { toast('Could not save on this device (storage is full?)', true); } }
+function store(){
+  // (inside a game, only the saved characters change: what the standalone designer was making stays)
+  if (EMBED){ const fresh = load(); fresh.characters = save.characters; try { localStorage.setItem(SAVE_KEY, JSON.stringify(fresh)); } catch (e) { toast('Could not save on this device (storage is full?)', true); } return; }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { toast('Could not save on this device (storage is full?)', true); }
+}
 
 let spec = save.current ? upgrade(save.current) : clone(PRESETS()[0]);
 let currentId = save.currentId || null;
@@ -79,7 +88,7 @@ function undo(){ if (!undoStack.length) return; redoStack.push(JSON.stringify(sp
 function redo(){ if (!redoStack.length) return; undoStack.push(JSON.stringify(spec)); spec = JSON.parse(redoStack.pop()); lastUndoSpec = JSON.stringify(spec); afterBigChange(); }
 function afterBigChange(){ rebuild(); autosave(); showCat(cat); refreshTop(); }
 let saveTimer = 0;
-function autosave(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => { save.current = spec; save.currentId = currentId; save.cat = cat; store(); }, 600); }
+function autosave(){ if (EMBED) return; clearTimeout(saveTimer); saveTimer = setTimeout(() => { save.current = spec; save.currentId = currentId; save.cat = cat; store(); }, 600); }
 function replaceSpec(s, keepId = false){ pushUndoFrom(); spec = upgrade(s); if (!keepId) currentId = null; lastUndoSpec = JSON.stringify(spec); afterBigChange(); }
 function pushUndoFrom(){ undoStack.push(JSON.stringify(spec)); if (undoStack.length > 100) undoStack.shift(); redoStack.length = 0; }
 
@@ -318,7 +327,7 @@ const lift = (e) => { ptrs.delete(e.pointerId); pinch = 0; };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('lostpointercapture', lift);
 addEventListener('pointerup', lift);
 addEventListener('blur', () => ptrs.clear());
-document.addEventListener('visibilitychange', () => { ptrs.clear(); if (document.hidden && mode !== 'title'){ save.current = spec; store(); } });
+document.addEventListener('visibilitychange', () => { ptrs.clear(); if (document.hidden && mode !== 'title' && !EMBED){ save.current = spec; store(); } });
 canvas.addEventListener('wheel', (e) => { if (mode !== 'screen') return; e.preventDefault(); studio.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 // ---------- fitting the screen: a phone held upright, sideways, a tablet, a computer ----------
 // Upright, the panel is a sheet along the bottom (drag its top edge, or tap ▾ to tuck it away and see
@@ -470,7 +479,7 @@ vr.supported().then((ok) => {
     await new Promise((r) => setTimeout(r, 1500));
   }
 })();
-addEventListener('pagehide', () => { save.current = spec; save.currentId = currentId; store(); });
+addEventListener('pagehide', () => { if (EMBED) return; save.current = spec; save.currentId = currentId; store(); });
 
 // presets get little portraits, made in the background after the start (each needs a build)
 const presetThumbs = {};
@@ -505,6 +514,38 @@ if (linked && /^#c=/.test(location.hash)){
   catch (e) { toast(e.message, true); }
 }
 
+// ---------- inside a game ----------
+// The game (embed.js) sends { type: 'cc-open', spec | code | random, note }; ✓ Done sends back
+// { type: 'cc-done', spec, code, name, thumb }, ✕ { type: 'cc-cancel' }.
+const embedded = { note: '' };
+function toParent(msg){ try { window.parent.postMessage(msg, location.origin); } catch (e) { /* not in a frame */ } }
+function embedDone(){
+  let thumb = null;
+  try { studio.frame('head', character, true); studio.update(1); thumb = studio.thumbnail(character); } catch (e) { /* no picture */ }
+  toParent({ type: 'cc-done', spec: clone(spec), code: toCode(spec), name: spec.name || '', thumb });
+}
+async function embedOpen(m){
+  let s = null;
+  try {
+    if (m.spec) s = upgrade(m.spec);
+    else if (m.code) s = fromCode(codeIn(String(m.code)) || String(m.code));
+    else s = fromSeed(1 + Math.floor(Math.random() * MAX_SEED));
+  } catch (e) { s = fromSeed(1 + Math.floor(Math.random() * MAX_SEED)); }
+  if (m.name && !s.name) s.name = m.name;
+  spec = s; currentId = null; undoStack.length = redoStack.length = 0; lastUndoSpec = JSON.stringify(spec);
+  await character.set(clone(spec)); lastBuilt = spec; castShadows();
+  cat = m.tab || (m.spec || m.code ? 'body' : 'presets');
+  startScreen();
+  if (m.note){ embedded.note = m.note; toast(m.note); }
+}
+if (EMBED){
+  $('b-home').textContent = '✓ Done'; $('b-home').title = 'Use this person'; $('b-home').classList.add('gold'); $('b-home').onclick = embedDone;
+  const x = document.createElement('button'); x.id = 'b-cancel'; x.className = 'tb'; x.textContent = '✕'; x.title = 'Cancel';
+  x.onclick = () => toParent({ type: 'cc-cancel' }); $('top').prepend(x);
+  $('title').classList.add('hidden');
+  addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.type !== 'cc-open') return; embedOpen(e.data); });
+}
+
 // ---------- for the headless test ----------
 window.__cc = {
   get mode(){ return mode; }, get spec(){ return spec; }, set spec(s){ spec = s; }, get cat(){ return cat; }, get save(){ return save; },
@@ -516,7 +557,8 @@ window.__cc = {
   async settle(){ while (building) await new Promise((r) => setTimeout(r, 20)); },
   renderNow(){ studio.update(0.5); studio.render(); },
   advance(sec){ for (let t = 0; t < sec; t += 1 / 30) simulate(1 / 30); },
-  makePresetThumbs,
+  makePresetThumbs, EMBED, embedDone, embedOpen,
 };
 if (window.__loaded) window.__loaded();
+if (EMBED) toParent({ type: 'cc-ready' });
 setTimeout(() => { if (!window.__cc.noThumbs) makePresetThumbs(); }, 1500);

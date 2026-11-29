@@ -21,9 +21,9 @@ var VERSIONED = ['lib/three.core.min.js', 'lib/three.module.min.js', 'lib/addons
 // CC_DATA is written by _tools/sherlock/creator-files.py from the wardrobe (js/wardrobe.js). Anything
 // else of the creator's that a mystery asks for (your own creator characters' clothes) is saved the
 // first time it's fetched.
-var CC_V = '1.6';
+var CC_V = '1.7';
 var CC_BASE = '/experiments/character-creator/';
-var CC_JS = ['js/character.js', 'js/mh.js', 'js/looks.js', 'js/spec.js', 'js/util.js', 'js/prochair.js', 'js/share.js', 'lib/qrcode.js', 'lib/jsQR.js'];
+var CC_JS = ['js/character.js', 'js/embed.js', 'js/mh.js', 'js/looks.js', 'js/spec.js', 'js/util.js', 'js/prochair.js', 'js/share.js', 'lib/qrcode.js', 'lib/jsQR.js'];
 var CC_DATA = [
   'base.bin', 'manifest.json', 'parts/bottom-cortu_cargo_pants.bin', 'parts/bottom-toigo_wool_pants.bin',
   'parts/brows-eyebrow001.bin', 'parts/brows-eyebrow002.bin', 'parts/brows-eyebrow003.bin', 'parts/brows-eyebrow004.bin',

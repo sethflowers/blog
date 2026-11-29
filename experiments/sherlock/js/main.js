@@ -437,7 +437,7 @@ function frame(){
     const dt = Math.min(clock.getDelta(), 1 / 20);
     const T = window.__sherlock, steps = T && T.timeScale > 1 ? Math.round(T.timeScale) : 1;
     for (let k = 0; k < steps; k++) simulate(dt, k === 0);
-    if (T && T.noRender && mode !== 'vr') return;     // (a headset only sends its next frame once this one is drawn)
+    if ((T && T.noRender && mode !== 'vr') || designing) return;     // (a headset only sends its next frame once this one is drawn)
     if (mode !== 'vr') placeScreenCamera();
     renderer.render(scene, camera);
   } catch (e) { console.error(e); }
@@ -584,6 +584,9 @@ $('b-play').onclick = () => play(false);
 $('b-vr').onclick = () => play(true);
 $('b-new').onclick = () => { startAudio(); newCasePanel(); };
 const castEditor = new CastEditor($('cast'), { onChange: () => refreshTitle() });
+// while the Character Creator is open over Sherlock, Sherlock stops drawing (two 3D views at once is a lot for a tablet)
+let designing = false;
+castEditor.onDesigner = (on) => { designing = on; if (!on) clock.getDelta(); };
 $('b-cast').onclick = () => { startAudio(); castEditor.open(); };
 if (!window.indexedDB) $('b-cast').style.display = 'none';
 refreshTitle();
@@ -618,7 +621,7 @@ window.__sherlock = {
   get mode(){ return mode; }, game, get train(){ return train; }, crime, setLocation, LOCATIONS, renderer, camera, scene, rig, vr, tablet, vrs, player, stick, keys, settings, panel,
   timeScale: 1, noRender: false, version: VERSION,
   play, startVR, newCasePanel, closePanels, tabletSpec, standAt, advance, renderNow, frontThing, pickRay, tapAt, menu, castEditor, say,
-  get vrPage(){ return vrPage; }, get head(){ return headPos.toArray(); }, get time(){ return gameTime; }, get msgs(){ return msgs.map((m) => m.text); },
+  get vrPage(){ return vrPage; }, get designing(){ return designing; }, get head(){ return headPos.toArray(); }, get time(){ return gameTime; }, get msgs(){ return msgs.map((m) => m.text); },
   SAVE_KEY,
 };
 

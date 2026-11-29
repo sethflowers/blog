@@ -2,7 +2,7 @@
 title: Sherlock
 description: A murder mystery on a night train, in a country house or on an ocean liner, on an iPad or in VR. The lights go out, and when they come back on someone is dead. Examine the crime scene, take fingerprints, measure footprints, question the six suspects (a baker, a mechanic, a gardener...) and accuse the murderer. Easy, Medium and Hard, a new mystery every time, and you can put your own people on the train from three photos.
 date: 2026-11-25
-version: "1.2"
+version: "1.3"
 layout: null
 ---
 {% raw %}
@@ -26,6 +26,9 @@ layout: null
 // game saved for playing offline (see "It must work offline" in CLAUDE.md)
 if ('serviceWorker' in navigator){
   navigator.serviceWorker.register('/experiments/sherlock/sw.js?v={% endraw %}{{ page.version }}{% raw %}', { scope: '/experiments/sherlock/', updateViaCache: 'none' }).catch(function(){});
+  // the Character Creator opens inside Sherlock (to design your own people): its own offline copy too
+  // (its version: keep it the same as the import map's)
+  navigator.serviceWorker.register('/experiments/character-creator/sw.js?v=1.7', { scope: '/experiments/character-creator/', updateViaCache: 'none' }).catch(function(){});
   if ((navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches)) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
 }
 </script>
@@ -169,21 +172,22 @@ if ('serviceWorker' in navigator){
   .ld-ver{margin-top:20px;font:600 11px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;opacity:.6;}
 </style>
 <!-- every script address carries the version, so a new page never runs old code from a cache. The
-     Character Creator's modules (Sherlock's people) carry the creator's own version (1.6: keep it the
+     Character Creator's modules (Sherlock's people) carry the creator's own version (1.7: keep it the
      same as _experiments/character-creator.html and CC_V in sw.js; the test checks) -->
 <script type="importmap">
 { "imports": {
     "three": "/experiments/sherlock/lib/three.module.min.js?v={% endraw %}{{ page.version }}{% raw %}",
     "/experiments/sherlock/lib/three.core.min.js": "/experiments/sherlock/lib/three.core.min.js?v={% endraw %}{{ page.version }}{% raw %}",
-    "/experiments/character-creator/js/character.js": "/experiments/character-creator/js/character.js?v=1.6",
-    "/experiments/character-creator/js/mh.js": "/experiments/character-creator/js/mh.js?v=1.6",
-    "/experiments/character-creator/js/looks.js": "/experiments/character-creator/js/looks.js?v=1.6",
-    "/experiments/character-creator/js/spec.js": "/experiments/character-creator/js/spec.js?v=1.6",
-    "/experiments/character-creator/js/util.js": "/experiments/character-creator/js/util.js?v=1.6",
-    "/experiments/character-creator/js/prochair.js": "/experiments/character-creator/js/prochair.js?v=1.6",
-    "/experiments/character-creator/js/share.js": "/experiments/character-creator/js/share.js?v=1.6",
-    "/experiments/character-creator/lib/qrcode.js": "/experiments/character-creator/lib/qrcode.js?v=1.6",
-    "/experiments/character-creator/lib/jsQR.js": "/experiments/character-creator/lib/jsQR.js?v=1.6",
+    "/experiments/character-creator/js/character.js": "/experiments/character-creator/js/character.js?v=1.7",
+    "/experiments/character-creator/js/mh.js": "/experiments/character-creator/js/mh.js?v=1.7",
+    "/experiments/character-creator/js/looks.js": "/experiments/character-creator/js/looks.js?v=1.7",
+    "/experiments/character-creator/js/spec.js": "/experiments/character-creator/js/spec.js?v=1.7",
+    "/experiments/character-creator/js/util.js": "/experiments/character-creator/js/util.js?v=1.7",
+    "/experiments/character-creator/js/prochair.js": "/experiments/character-creator/js/prochair.js?v=1.7",
+    "/experiments/character-creator/js/share.js": "/experiments/character-creator/js/share.js?v=1.7",
+    "/experiments/character-creator/js/embed.js": "/experiments/character-creator/js/embed.js?v=1.7",
+    "/experiments/character-creator/lib/qrcode.js": "/experiments/character-creator/lib/qrcode.js?v=1.7",
+    "/experiments/character-creator/lib/jsQR.js": "/experiments/character-creator/lib/jsQR.js?v=1.7",
     "/experiments/sherlock/lib/addons/BufferGeometryUtils.js": "/experiments/sherlock/lib/addons/BufferGeometryUtils.js?v={% endraw %}{{ page.version }}{% raw %}",
     "/experiments/sherlock/js/audio.js": "/experiments/sherlock/js/audio.js?v={% endraw %}{{ page.version }}{% raw %}",
     "/experiments/sherlock/js/case.js": "/experiments/sherlock/js/case.js?v={% endraw %}{{ page.version }}{% raw %}",

@@ -145,7 +145,7 @@ function attemptMystery(R, D, difficulty, cast, L){
   for (const c of myCast){
     people.push({ cast: c.id, castKind: c.kind || 'photo', name: c.name, female: !!c.female, age: c.age || null, prof: c.prof && PROF[c.prof] ? c.prof : null, fixedProf: !!(c.prof && PROF[c.prof]),
       hair: c.hair || 'brown', coat: c.coat || (c.avatar != null && AVATARS[c.avatar] ? AVATARS[c.avatar].coat : 'grey'), heightBand: c.height || null, fixedHeight: !!c.height, fixedLook: true,
-      neverVictim: c.neverVictim !== false, photo: (c.kind || 'photo') === 'photo' });
+      neverVictim: c.neverVictim !== false, photo: (c.kind || 'photo') === 'photo', designed: !!c.designed });
   }
   while (people.length < 7) people.push({ prof: null, neverVictim: false });
   people.forEach((p, i) => { p.i = i; p.cabin = i + 1; });

@@ -297,3 +297,27 @@ a generated cast that fits the clues, and characters they made themselves.
   character saved in the creator and one pasted as a code can be chosen and appear in the mystery, as
   made, with their clues read from them; memory stays flat over mysteries in all three places; the
   notebook-reasoning check now runs on 180 cases in Node (no characters needed).
+
+## Version 1.3: the Character Creator inside Sherlock
+
+1.2 took the people from the Character Creator, but to design anyone you had to go to the creator's own
+page. The user wants games to have character creators of their own, with Sherlock as the pilot: the
+whole designer, inside the game, on screens (VR inside the game can come later).
+
+- **"Your own people" → 🎨 Design a person**: the Character Creator opens over Sherlock (its `embed.js`:
+  the full designer, every tab and slider, in a frame over the game) and ✓ Done brings the person back,
+  with a picture of their face, to name, give a job (or any) and "never the victim". **🎲 Random
+  person** opens it with a new random person, ready to keep as they are or change. Anyone you've added
+  can be changed later (🎨 Change how they look).
+- **Photo people too**: their body can be designed in it (🎨 Or design their body: man or woman,
+  clothes, height and everything else come from the body; the face is their photos), or keep the plain
+  body with a gender and clothes colour.
+- **Saved characters** (the creator page's "My characters", codes, QR codes) stay: in the designer's own
+  Saved tab, and in "📁 Saved characters".
+- You don't have to make anyone: every mystery still fills the rest of the cast with new random people.
+- While the designer is open Sherlock stops drawing its own scene (two 3D views at once is a lot for a
+  tablet). Sherlock registers the creator's service worker as well, so the designer works offline.
+- Someone designed with a hat keeps it, instead of getting their job's hat on top.
+- Tests: designing a person in the built-in creator (it opens with ✓ Done and no title screen, Sherlock
+  stops drawing, ✓ Done brings the person back), a random person, a photo person's designed body, and all
+  of them in the mystery.

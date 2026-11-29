@@ -7,7 +7,9 @@
 // photo on the face, the side photos on the sides, hair colour behind, skin colour under the chin, and
 // it rides on the person's Character Creator body in place of its own head.
 //
-// Or characters made in the Character Creator (/experiments/character-creator/, which shares this
+// Or design people right here: the Character Creator opens inside Sherlock (embed.js: the whole designer,
+// over the game) with a new random person or someone to change, and ✓ Done brings them back. A photo
+// person's body can be designed there too (their face is their photos). Or characters made in the Character Creator (/experiments/character-creator/, which shares this
 // site's storage): pick one you saved there, paste a character code (CC2-...) or a seed number, or scan
 // the creator's QR code. They come as they are; the mystery takes their clues (man or woman, hair and
 // clothes colour, height) from them.
@@ -18,6 +20,7 @@ import { AVATARS, PROFESSIONS, HAIRS, HAIR_HEX, GEN_COATS } from './mystery.js';
 import { savedCharacters } from '/experiments/character-creator/js/character.js';
 import { fromCode, toCode } from '/experiments/character-creator/js/spec.js';
 import { scan, canScan, codeIn } from '/experiments/character-creator/js/share.js';
+import { openCreator } from '/experiments/character-creator/js/embed.js';
 import { traitsOf, COAT_SPEC } from './wardrobe.js';
 
 // ---------- storage ----------
@@ -38,6 +41,8 @@ export const deleteCast = (id) => tx('readwrite', (s) => s.delete(id));
 export function castInfo(p, height){
   const base = { id: p.id, name: p.name, prof: p.prof || null, neverVictim: p.neverVictim !== false };
   if (p.kind === 'creator'){ const t = traitsOf(p.spec, height); return { ...base, kind: 'creator', female: t.female, age: t.age, hair: t.hair, coat: t.coat, height: t.height }; }
+  // a photo person whose body was designed: man or woman, clothes and height from the body (the hair is their photos')
+  if (p.bodySpec){ const t = traitsOf(p.bodySpec, height); return { ...base, kind: 'photo', designed: true, female: t.female, age: t.age, hair: p.hair, coat: t.coat, height: t.height }; }
   // a photo person (before 1.2 they chose one of 18 ready-made bodies: its clothes colour carries on)
   const A = p.avatar != null ? AVATARS[p.avatar] : null;
   return { ...base, kind: 'photo', female: p.female ?? (A ? A.female : false), hair: p.hair, coat: p.coat || (A ? A.coat : 'blue'), height: p.height || null };
@@ -163,7 +168,7 @@ export class CastEditor {
   }
   async list(){
     const body = this.frame('🎭 Your own people');
-    body.appendChild(el('p', 'cast-intro', 'Put your family and friends in the mystery! Bring characters you made in the Character Creator, or take three photos of someone (the front of their face, and each side). Everything stays on this device.'));
+    body.appendChild(el('p', 'cast-intro', 'Put your family and friends in the mystery! Design them here (🎨), start from a random person (🎲), or take three photos of someone (the front of their face, and each side). Everything stays on this device.'));
     for (const p of this.people){
       const row = el('div', 'row');
       // (a character added by its code has no picture: a mask stands in)
@@ -176,11 +181,13 @@ export class CastEditor {
       body.appendChild(row);
     }
     const btns = el('div', 'btns');
-    const addC = el('button', 'primary', '🎭 From the Character Creator'); addC.onclick = () => this.pickCreator(); btns.appendChild(addC);
+    const design = el('button', 'primary', '🎨 Design a person'); design.onclick = () => this.design(); btns.appendChild(design);
+    const rnd = el('button', 'primary', '🎲 Random person'); rnd.onclick = () => this.design({ random: true }); btns.appendChild(rnd);
     const add = el('button', 'primary', '📷 From photos'); add.onclick = () => this.edit(null); btns.appendChild(add);
+    const addC = el('button', null, '📁 Saved characters'); addC.onclick = () => this.pickCreator(); btns.appendChild(addC);
     const done = el('button', null, 'Done'); done.onclick = () => this.close(); btns.appendChild(done);
     body.appendChild(btns);
-    if (this.people.length) body.appendChild(el('p', 'cast-intro', `Up to 7 of your people go on each new mystery (start one with "Use my people" ticked).`));
+    body.appendChild(el('p', 'cast-intro', this.people.length ? 'Up to 7 of your people go on each new mystery (start one with "Use my people" ticked). Everyone else is a new random person, every time.' : 'You don\'t have to make anyone: every mystery has new random people. Your own people join them.'));
   }
   edit(p){
     const isNew = !p;
@@ -208,12 +215,33 @@ export class CastEditor {
     sp.appendChild(slots);
     // body
     const sb = sec('Body');
-    const gg = el('div', 'btns');
-    const drawG = () => { gg.innerHTML = ''; for (const [v, l] of [[true, '👩 Woman'], [false, '👨 Man']]){ const b = el('button', !!P.female === v ? 'on' : '', l); b.onclick = () => { P.female = v; drawG(); }; gg.appendChild(b); } };
-    drawG(); sb.appendChild(gg);
-    const sc = sec('Clothes colour'); const gc = el('div', 'btns');
-    const drawC = () => { gc.innerHTML = ''; for (const c of GEN_COATS){ const b = el('button', P.coat === c ? 'on' : '', c); const sw = el('i', 'swatch'); sw.style.background = COAT_SPEC[c]; b.prepend(sw); b.onclick = () => { P.coat = c; drawC(); }; gc.appendChild(b); } };
-    drawC(); sc.appendChild(gc);
+    const bodyBox = el('div');
+    const drawBody = () => {
+      bodyBox.innerHTML = '';
+      if (P.bodySpec){
+        const t = traitsOf(P.bodySpec, 0);
+        bodyBox.appendChild(el('p', 'cast-intro', `Designed: ${t.female ? 'a woman' : 'a man'} in ${t.coat} clothes (with their photo face).`));
+        const bb = el('div', 'btns');
+        const ch = el('button', 'primary', '🎨 Change their body'); ch.onclick = () => designBody(); bb.appendChild(ch);
+        const un = el('button', null, 'Plain body instead'); un.onclick = () => { delete P.bodySpec; drawBody(); }; bb.appendChild(un);
+        bodyBox.appendChild(bb);
+        return;
+      }
+      const gg = el('div', 'btns');
+      for (const [v, l] of [[true, '👩 Woman'], [false, '👨 Man']]){ const b = el('button', !!P.female === v ? 'on' : '', l); b.onclick = () => { P.female = v; drawBody(); }; gg.appendChild(b); }
+      bodyBox.appendChild(gg);
+      bodyBox.appendChild(el('h3', null, 'Clothes colour'));
+      const gc = el('div', 'btns');
+      for (const c of GEN_COATS){ const b = el('button', P.coat === c ? 'on' : '', c); const sw = el('i', 'swatch'); sw.style.background = COAT_SPEC[c]; b.prepend(sw); b.onclick = () => { P.coat = c; drawBody(); }; gc.appendChild(b); }
+      bodyBox.appendChild(gc);
+      const db = el('div', 'btns'); const d = el('button', 'primary', '🎨 Or design their body'); d.onclick = () => designBody(); db.appendChild(d); bodyBox.appendChild(db);
+    };
+    const designBody = async () => {
+      const got = await openCreator({ spec: P.bodySpec || null, note: 'Design their body and clothes: their face will be their photos. Then press ✓ Done', onOpen: this.onDesigner && (() => this.onDesigner(true)), onClose: this.onDesigner && (() => this.onDesigner(false)) });
+      if (got){ P.bodySpec = got.spec; P.female = got.spec.macro.gender < 0.5; }
+      drawBody();
+    };
+    drawBody(); sb.appendChild(bodyBox);
     // hair, height, job
     const sh = sec('Hair colour'); const gh = el('div', 'btns');
     const drawHair = () => { gh.innerHTML = ''; for (const h of HAIRS){ const b = el('button', P.hair === h ? 'on' : '', h); b.onclick = () => { P.hair = h; drawHair(); }; gh.appendChild(b); } };
@@ -241,6 +269,15 @@ export class CastEditor {
     if (!isNew){ const del = el('button', 'danger', '🗑 Delete'); del.onclick = async () => { if (!confirm(`Delete ${p.name} and their photos?`)) return; await deleteCast(p.id); this.people = await listCast(); this.list(); }; btns.appendChild(del); }
     body.appendChild(btns);
   }
+  // ---------- the Character Creator, inside Sherlock ----------
+  // a new person (random, then change anything), or a change to someone you've made
+  async design({ random = false, person = null } = {}){
+    const got = await openCreator({ spec: person ? person.spec : null, note: person ? `Change how ${person.name} looks, then press ✓ Done` : random ? 'A random person: change anything you like, then press ✓ Done (or 🎲 for someone else)' : 'Make your person (start from someone below, or 🎲), then press ✓ Done', tab: random ? 'body' : null, onOpen: this.onDesigner && (() => this.onDesigner(true)), onClose: this.onDesigner && (() => this.onDesigner(false)) });
+    if (!got){ if (person) this.editCreator(person); return; }
+    if (person){ this.editCreator({ ...person, spec: got.spec, code: got.code, thumb: got.thumb || person.thumb, name: person.name }); return; }
+    this.addCreator({ spec: got.spec, name: got.name || (random ? 'Someone' : ''), thumb: got.thumb });
+  }
+
   // ---------- characters from the Character Creator ----------
   // the ones saved in the creator on this device, or a pasted code / seed number, or a scanned QR code
   pickCreator(){
@@ -281,6 +318,7 @@ export class CastEditor {
     const sec = (title) => { const s = el('div', 'psec'); s.appendChild(el('h3', null, title)); body.appendChild(s); return s; };
     if (P.thumb){ const im = el('img', 'cast-thumb'); im.src = P.thumb; body.appendChild(im); }
     const t = traitsOf(P.spec, 0);
+    const look = el('div', 'btns'); const lb = el('button', 'primary', '🎨 Change how they look'); lb.onclick = () => this.design({ person: { ...P, name: P.name } }); look.appendChild(lb); body.appendChild(look);
     body.appendChild(el('p', 'cast-intro', `${t.female ? 'A woman' : 'A man'}, ${t.age}, with ${t.hair === 'none' ? 'no hair' : t.hair + ' hair'} and ${t.coat} clothes. In a mystery they're exactly as you made them: the clues about them come from how they look.`));
     const sn = sec('Name'); const name = el('input', 'cast-input'); name.value = P.name; name.maxLength = 24; name.oninput = () => { P.name = name.value; }; sn.appendChild(name);
     const sj = sec('Job'); const sel = el('select', 'cast-input');
