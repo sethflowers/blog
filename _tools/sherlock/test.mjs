@@ -74,6 +74,21 @@ const t0 = Date.now();
     }
     check(!bad.length, `with every clue found, the notebook rules out each innocent person and not the murderer (${9 * n} cases)${bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''}`);
   }
+  // (a report: "it always starts in the train when I pick the country house"): with several of your own
+  // people, Easy couldn't make a mystery (it wanted every unvouched-for suspect to have the murderer's
+  // hair) and the game was left where it was. Any cast, any place: Easy always works now
+  {
+    let rs = 9; const R = () => (rs = (rs * 16807) % 2147483647) / 2147483647, pk = (a) => a[Math.floor(R() * a.length)];
+    let easyFails = 0, others = 0;
+    for (let t = 0; t < 150; t++){
+      const n = 3 + Math.floor(R() * 5);
+      const c = Array.from({ length: n }, (_, k) => ({ id: 'c' + k, name: 'P' + k, kind: 'creator', female: R() < 0.5, hair: pk(['brown', 'black', 'blonde', 'grey', 'none']), coat: pk(['blue', 'white', 'grey', 'black', 'red']), height: pk([null, 'short', 'medium', 'tall']), neverVictim: R() < 0.8 }));
+      for (const loc of ['train', 'manor', 'ship']) for (const d of ['easy', 'medium', 'hard']){
+        try { const m = M.makeMystery({ seed: t + 1, difficulty: d, cast: c, location: loc }); if (m.location !== loc) others++; } catch (e) { if (d === 'easy') easyFails++; }
+      }
+    }
+    check(!easyFails && !others, `with lots of your own people, Easy always makes a mystery, in the place chosen${easyFails ? ` (${easyFails} failed)` : ''}`);
+  }
   const seven = [0, 1, 2, 3, 4, 5, 6].map((k) => ({ id: 'c' + k, name: 'P' + k, female: true, avatar: k, hair: 'brown', neverVictim: true }));
   const m7 = M.makeMystery({ seed: 5, difficulty: 'medium', cast: seven });
   check(!m7.people[m7.victim].cast, 'with seven "never the victim" people, the victim is someone made up');
@@ -444,8 +459,44 @@ await pg.waitForFunction(() => /Designed:/.test(document.querySelector('#cast').
 await clickCast('/Save/');
 await pg.waitForFunction(() => !document.querySelector('#cast select') && !document.querySelector('#cast .cast-slot'), null, { timeout: 10000 });
 check(true, 'a photo person\'s body designed in the Character Creator');
+// (a report: "I edited the body of a person I took photos of, and it got rid of the photos"): the photos
+// are kept as bytes (Safari lost Blobs put back into the database), and survive saving the edit again
+const photosOk = () => ev(`(async () => {
+  const raw = await new Promise((res) => { const r = indexedDB.open('sherlock-cast', 1); r.onsuccess = () => { const q = r.result.transaction('people').objectStore('people').getAll(); q.onsuccess = () => res(q.result); }; });
+  const R = raw.find((p) => p.name === 'Grandma Rose');
+  if (!R || !R.bodySpec || !['front', 'left', 'right'].every((k) => R.photos[k] && R.photos[k].bytes && R.photos[k].bytes.byteLength > 500)) return false;
+  const C = await import('/experiments/sherlock/js/cast.js');
+  const p = (await C.listCast()).find((x) => x.name === 'Grandma Rose');
+  for (const k of ['front', 'left', 'right']){ const b = await createImageBitmap(p.photos[k]); if (b.width < 50) return false; }
+  return true;
+})()`);
+check(await photosOk(), 'a photo person keeps their photos after their body is designed');
+await ev(`[...document.querySelectorAll('#cast .row')].find((r) => /Grandma Rose/.test(r.textContent)).querySelector('button').click()`);
+await pg.waitForFunction(() => /Change their body/.test(document.querySelector('#cast').textContent) && document.querySelectorAll('#cast .cast-slot img').length === 3);
+check(await ev(`[...document.querySelectorAll('#cast .cast-slot img')].every((i) => i.src.startsWith('blob:'))`), 'editing them again shows their three photos');
+await clickCast('/Save/');
+await pg.waitForFunction(() => !document.querySelector('#cast .cast-slot'), null, { timeout: 10000 });
+check(await photosOk(), '…and saving again keeps them');
 await pg.screenshot({ path: path.join(OUT, '27-your-people.png') });
 await clickCast('/Done/');
+await ev(`${G}.newCase({ difficulty: 'easy', useCast: true, seed: 99 })`);
+await pg.waitForFunction(() => __sherlock.game.stage === 'intro', null, { timeout: 60000 });
+// the chooser itself, with your people ticked: the country house, Easy
+for (let k = 0; k < 2; k++){
+  await ev('__sherlock.newCasePanel.st && (__sherlock.newCasePanel.st.useCast = true); __sherlock.newCasePanel()'); await pg.waitForSelector('#panel.show');
+  await ev(`[...document.querySelectorAll('#panel .grid button')].find((b) => /Country house/.test(b.textContent)).click()`);
+  await wait(300);
+  await ev(`[...document.querySelectorAll('#panel button')].find((b) => /Easy/.test(b.textContent)).click()`);
+  await pg.waitForFunction(() => __sherlock.game.stage === 'intro' && !document.getElementById('busy').classList.contains('show'), null, { timeout: 120000 });
+}
+check(await ev(`${G}.m.location === 'manor' && __sherlock.train.L.id === 'manor' && ${G}.people.some((P) => P.info.cast)`), 'choosing the country house (with your people) really starts there');
+// and if a mystery can't be made, it says so and the choice comes back (never left where you were)
+await ev(`(() => { window.__realNew = ${G}.newCase; ${G}.newCase = async () => { throw new Error('test'); }; __sherlock.newCasePanel(); })()`);
+await pg.waitForSelector('#panel.show'); await wait(200);
+await ev(`[...document.querySelectorAll('#panel button')].find((b) => /Medium/.test(b.textContent)).click()`);
+await wait(600);
+check(await ev(`/new mystery/.test(document.querySelector('#panel h2').textContent) && __sherlock.msgs.some((t) => /couldn't be made/.test(t))`), 'a mystery that can\'t be made says so, and the choice comes back');
+await ev(`${G}.newCase = window.__realNew; __sherlock.closePanels()`);
 await ev(`${G}.newCase({ difficulty: 'easy', useCast: true, seed: 99 })`);
 await pg.waitForFunction(() => __sherlock.game.stage === 'intro', null, { timeout: 60000 });
 const rose = await ev(`(() => { const P = ${G}.people.find((Q) => Q.info.castKind === 'photo'); return P ? { i: P.info.i, photo: !!P.photo, victim: P.info.i === ${G}.m.victim, x: P.holder.position.x, z: P.holder.position.z, yaw: P.yaw } : null; })()`);

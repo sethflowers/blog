@@ -228,8 +228,10 @@ function attemptMystery(R, D, difficulty, cast, L){
   if (!murderer.heightBand) murderer.heightBand = pick(['short', 'medium', 'medium', 'tall']);
 
   // --- the innocent loners: like the murderer except where their clues rule them out
+  // (on Easy the whole fingerprint decides it: nobody has to look like the murderer, or not)
+  const ruled = D.minClues > 1;
   for (const a of loners){
-    const r = rule.get(a), out = (k) => r.has(k), used = (k) => kinds.includes(k);
+    const r = rule.get(a), out = (k) => r.has(k), used = (k) => ruled && kinds.includes(k);
     if (a.fixedLook){
       if (used('hair') && (a.hair === murderer.hair) === out('hair')) return null;
       if (used('fibre') && (a.coat === murderer.coat) === out('fibre')) return null;

@@ -321,3 +321,22 @@ whole designer, inside the game, on screens (VR inside the game can come later).
 - Tests: designing a person in the built-in creator (it opens with ✓ Done and no title screen, Sherlock
   stops drawing, ✓ Done brings the person back), a random person, a photo person's designed body, and all
   of them in the mystery.
+
+## Version 1.4: the place you choose, and photos that stay
+
+- **"It always starts in the train, even when I pick the country house."** The chooser was fine (every
+  path was checked: title screen, menu, result screen, VR). The cause was your own people. On Easy the
+  generator also asked each innocent to differ from the murderer in hair or height. With several of your
+  people (whose looks are fixed), that was sometimes impossible and making the mystery threw. The panel had
+  already closed, so you were left in the old case, which was usually on the train. Now:
+  - on Easy the fingerprint alone decides it;
+  - if a mystery still can't be made with everyone, people sit out one at a time (and it says who);
+  - if it fails anyway, it says so and the chooser comes back.
+  A Node test runs 150 random casts in each place on each difficulty. A browser test picks Country house
+  with your people ticked.
+- **"I edited the body of a person I took photos of, and it got rid of the photos."** This didn't happen
+  in Chromium. The likely cause is Safari: it keeps a Blob read from IndexedDB as a link to the
+  database's own file. Saving the edit put that Blob back, which could delete the file under it. Photos
+  are now saved as plain bytes and turned back into Blobs in memory when read. Photos saved by 1.3 are
+  read in and converted the next time that person is saved. The test designs a photo person's body, edits
+  and saves again, and checks that the three photos are stored as bytes and still decode.

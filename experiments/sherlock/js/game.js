@@ -41,8 +41,16 @@ export class Game {
     const info = [];
     for (const c of cast) info.push(await castInfo(c, c.kind === 'creator' ? await specHeight(c.spec) : c.bodySpec ? await specHeight(c.bodySpec) : 0));
     seed = seed ?? (Math.floor(Math.random() * 1e9) + 1);
-    const m = makeMystery({ seed, difficulty, cast: info, location });
-    await this.setup(m, null, { seed, difficulty, cast: info, location });
+    // (your own people's looks are fixed: if a case can't be made round all of them, it's made with as
+    // many as fit, and you're told)
+    let m = null, used = info;
+    for (let n = info.length; n >= 0 && !m; n--){
+      used = info.slice(0, n);
+      try { m = makeMystery({ seed, difficulty, cast: used, location }); } catch (e) { m = null; }
+    }
+    if (!m) throw new Error('Could not make a mystery');
+    await this.setup(m, null, { seed, difficulty, cast: used, location });
+    if (used.length < info.length) this.app.say(`${info.length - used.length === 1 ? 'One of your people' : (info.length - used.length) + ' of your people'} couldn't fit this mystery, so ${info.length - used.length === 1 ? 'they\'re' : 'they\'re'} sitting this one out.`, 'good');
     this.startIntro();
     this.save();
   }

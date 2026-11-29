@@ -536,7 +536,9 @@ async function newCasePanel(){
   const st = newCasePanel.st = newCasePanel.st || { useCast: cast.length > 0, location: 'train' };
   const go = (d) => async () => {
     closePanels();
-    await game.newCase({ difficulty: d, useCast: st.useCast && cast.length > 0, location: st.location });
+    // (if making the case fails, say so and bring the choice back: never leave you where you were)
+    try { await game.newCase({ difficulty: d, useCast: st.useCast && cast.length > 0, location: st.location }); }
+    catch (e) { console.warn(e); loadingMsg(null); say('Sorry, that mystery couldn\'t be made: ' + (e && e.message ? e.message : e) + '. Try again?', 'bad'); newCasePanel(); return; }
     refreshTablet(); updateHUD();
   };
   const sections = [
