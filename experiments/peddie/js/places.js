@@ -80,6 +80,11 @@ export const EXTRA = [
     blurb: '238 South Main Street, built 1856–59 (on the National Register since 1974). Carpenter Italianate: flat roof with a square cupola, a verandah on three sides. Owned by Peddie. (Its exact spot on the street is approximate.)', since: 1857 },
 ];
 
+// Buildings on today's map that weren't there in the 1980s, by a point inside each (no name in the map
+// data). The user remembers no houses on South Main Street between the corner house at Etra Road
+// (Rivenburg House) and number 337; these two stand between Rivenburg and Stults House today.
+export const NOT_IN_1982 = [[-225, 109], [-220, 87]];
+
 // The tour: places to visit (their names), in the Places list and on the jobs card
 export const TOUR = ['Ayer Memorial Chapel', 'Caspersen Campus Center', 'Masters House', 'Coleman Dormitory', 'Trask Dormitory', 'Avery Dormitory',
   'Austen Colgate Hall', 'Potter North Dormitory', 'Potter South Dormitory', 'Mariboe Dormitory', 'Freda Caspersen Dormitory', 'Annenberg Hall',

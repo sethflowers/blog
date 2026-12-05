@@ -185,9 +185,13 @@ if (IWER){
 const names = () => ev(`${G}.places.map((p) => p.title)`);
 let t1982 = await names();
 check(t1982.includes('Memorial Hall') && t1982.includes('Mills Memorial Gymnasium') && !t1982.includes('Swig Arts Center') && !t1982.includes('Annenberg Science Center'), 'in 1982 it is Memorial Hall and Mills Gym, and the arts and science centers aren\'t built yet');
+// no houses between the Etra Road corner house and 337 South Main in the 1980s (the user remembers)
+const gap = () => ev(`[[-225, 109], [-220, 87]].map(([x, z]) => ${G}.cellAt(x, z) & 1)`);
+check((await gap()).every((v) => !v), 'in 1982 no houses stand between the Etra Road corner house and 337 South Main');
 await ev(`localStorage.setItem('peddie-settings', JSON.stringify({ ...${G}.settings, year: 2026 }))`);
 await pg.reload(); await pg.waitForFunction('window.__peddie && window.__peddie.places.length > 30', null, { timeout: 120000 });
 const tNow = await names();
+check((await gap()).every((v) => v), 'Today those two houses are there, as on the current map');
 check(tNow.includes('Annenberg Hall') && tNow.includes('Swig Arts Center') && tNow.includes('Annenberg Science Center') && !tNow.includes('Memorial Hall'), 'Today has Annenberg Hall, Swig and the science center');
 await ev(`localStorage.setItem('peddie-settings', JSON.stringify({ ...${G}.settings, year: 1982 }))`);
 

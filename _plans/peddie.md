@@ -116,6 +116,20 @@ reloads the page, because the world is built once for its year.
 Also: the Builder can merge any three.js geometry (`geo`, used for the globes). About 130 draw calls
 and 265k triangles.
 
+## Version 1.2: South Main Street from memory
+
+The user remembers that in the 1980s there were **no houses between the corner house at Etra Road and
+337 South Main Street**. What the map data shows:
+
+- Odd numbers are on the campus side: 231 is the Octagon House and 319 is Potter, and the numbers
+  rise heading south.
+- Going north from the corner house (Rivenburg House), today's map has two unnamed houses, then
+  Stults, Deats and Swetland. A web search didn't place 337.
+- The user wasn't sure which house is 337, so the likeliest reading is used: Stults. The two unnamed
+  houses are left out in 1982 (`NOT_IN_1982` in `places.js`, a point inside each). Today keeps them.
+- They're dropped after the placeholder houses are planned, so no placeholder fills the gap.
+- The test checks that the gap is open in 1982 and built up Today.
+
 ## The 1980s: still to do
 
 The game can be set in the 1980s by rolling the campus back. What we know so far:

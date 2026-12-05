@@ -5,7 +5,7 @@
 // you can walk on.
 import * as THREE from 'three';
 import { BUILDINGS, ROADS, AREAS, BOUNDS } from './campus-data.js';
-import { INFO, EXTRA } from './places.js';
+import { INFO, EXTRA, NOT_IN_1982 } from './places.js';
 import { Builder, toPts, areaXZ, inPoly, centroid, distToPoly, obb, roofRect, inset, outward, triangulate } from './build.js';
 import { mat, tex } from './textures.js';
 import { rng, textCanvas } from './util.js';
@@ -69,6 +69,8 @@ export const named = [];      // buildings with polygons, for "which building is
 // the year the game is set in: 1982 (the 1980s, as in the class of 1982's photos) or today
 export let YEAR = 1982;
 export const builtBy = (name) => { const i = INFO[name]; if (!i) return true; const since = YEAR < 2000 && i.y1982 && i.y1982.since || i.since; return !since || since <= YEAR; };
+// an unnamed building on today's map that wasn't there in the game's year
+export const notYet = (P) => YEAR < 2000 && NOT_IN_1982.some(([x, z]) => inPoly(x, z, P));
 export function buildWorld(scene, opts = {}){
   YEAR = opts.year || 1982;
   const root = new THREE.Group(); scene.add(root);
@@ -170,6 +172,7 @@ function building(B, b, signs, root, R, inOther){
   // the campus as it was in the game's year: older names and looks, and nothing built after it
   if (YEAR < 2000 && info.y1982) info = { ...info, ...info.y1982 };
   if (info.since && info.since > YEAR) return;
+  if (!b.n && notYet(b.P)) return;
   if (info.special === 'octagon'){
     const [cx, cz] = centroid(b.P), oct = [];
     for (let i = 0; i < 8; i++){ const a = -(i / 8) * Math.PI * 2 + Math.PI / 8; oct.push([cx + Math.cos(a) * 6.6, cz + Math.sin(a) * 6.6]); }
