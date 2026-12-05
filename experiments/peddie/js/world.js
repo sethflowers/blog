@@ -1,0 +1,617 @@
+// Builds the town from the map data: the ground, Peddie Lake, the roads and paths, every building
+// (walls with windows, roofs, doors, porches, signs), the landmarks (the chapel's steeple, Annenberg
+// Hall's columns, Longstreet's dome, the Octagon House, the Samuel Sloan House), trees, and the
+// insides of the chapel, the dining hall and the dorms. Also the walking grid: which half-metre squares
+// you can walk on.
+import * as THREE from 'three';
+import { BUILDINGS, ROADS, AREAS, BOUNDS } from './campus-data.js';
+import { INFO, EXTRA } from './places.js';
+import { Builder, toPts, areaXZ, inPoly, centroid, distToPoly, obb, roofRect, inset, outward, triangulate } from './build.js';
+import { mat, tex } from './textures.js';
+import { rng, textCanvas } from './util.js';
+import { buildInterior, chapelEnd, CHAPEL_PITCH } from './interiors.js';
+
+// ---------- the walking grid ----------
+export const CELL = 0.5;
+export const BLOCK = 1, PAVED = 2, WATER = 4, INDOOR = 8, NOTREE = 16, FIELD = 32;
+const GX0 = BOUNDS.x0 - 40, GZ0 = BOUNDS.z0 - 40, GW = Math.ceil((BOUNDS.x1 - BOUNDS.x0 + 80) / CELL), GH = Math.ceil((BOUNDS.z1 - BOUNDS.z0 + 80) / CELL);
+export const grid = new Uint8Array(GW * GH);
+export const LIMITS = { x0: GX0 + 2, z0: GZ0 + 2, x1: GX0 + GW * CELL - 2, z1: GZ0 + GH * CELL - 2 };
+export function cellAt(x, z){
+  const i = Math.floor((x - GX0) / CELL), j = Math.floor((z - GZ0) / CELL);
+  if (i < 0 || j < 0 || i >= GW || j >= GH) return BLOCK;
+  return grid[j * GW + i];
+}
+function mark(x, z, bits){ const i = Math.floor((x - GX0) / CELL), j = Math.floor((z - GZ0) / CELL); if (i >= 0 && j >= 0 && i < GW && j < GH) grid[j * GW + i] |= bits; }
+function clear(x, z, bits){ const i = Math.floor((x - GX0) / CELL), j = Math.floor((z - GZ0) / CELL); if (i >= 0 && j >= 0 && i < GW && j < GH) grid[j * GW + i] &= ~bits; }
+// fill a polygon (cell centres inside it)
+function fillPoly(P, bits, unset = false){
+  let z0 = 1e9, z1 = -1e9; for (const p of P){ z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+  const j0 = Math.max(0, Math.floor((z0 - GZ0) / CELL)), j1 = Math.min(GH - 1, Math.ceil((z1 - GZ0) / CELL));
+  for (let j = j0; j <= j1; j++){
+    const z = GZ0 + (j + 0.5) * CELL, xs = [];
+    for (let k = 0, m = P.length - 1; k < P.length; m = k++){
+      const a = P[k], b = P[m];
+      if ((a[1] > z) !== (b[1] > z)) xs.push(a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+    }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2){
+      const i0 = Math.max(0, Math.ceil((xs[k] - GX0) / CELL - 0.5)), i1 = Math.min(GW - 1, Math.floor((xs[k + 1] - GX0) / CELL - 0.5));
+      for (let i = i0; i <= i1; i++){ if (unset) grid[j * GW + i] &= ~bits; else grid[j * GW + i] |= bits; }
+    }
+  }
+}
+// mark the cells along a line (a wall), a little wider than a cell so you can't squeeze through corners
+export function markLine(a, b, bits, r = 0.15){
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.15));
+  for (let k = 0; k <= n; k++){
+    const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n;
+    mark(x - r, z - r, bits); mark(x + r, z - r, bits); mark(x - r, z + r, bits); mark(x + r, z + r, bits); mark(x, z, bits);
+  }
+}
+function markDisc(x, z, r, bits){ for (let dz = -r; dz <= r; dz += CELL * 0.8) for (let dx = -r; dx <= r; dx += CELL * 0.8) if (dx * dx + dz * dz <= r * r) mark(x + dx, z + dz, bits); }
+// can you stand here? (a circle of radius r)
+export function walkable(x, z, r = 0.25){
+  for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]){
+    const c = cellAt(x + dx, z + dz);
+    if (c & BLOCK) return false;
+    if ((c & WATER) && !(c & PAVED)) return false;
+  }
+  return true;
+}
+
+// ---------- heights of the ground layers (at least 1 cm apart, so nothing flickers) ----------
+const Y = { wood: 0.02, wetland: 0.02, grass: 0.015, pitch: 0.03, track: 0.04, water: 0.025, pool: 0.05, parking: 0.05, walk: 0.06, road: 0.07, line: 0.08, path: 0.09 };
+
+export const places = [];     // every named thing you can go to: { name, title, kind, x, z, yaw, poly, info, door }
+export const named = [];      // buildings with polygons, for "which building is this?"
+
+export function buildWorld(scene){
+  const root = new THREE.Group(); scene.add(root);
+  const B = new Builder();
+  const R = rng(1864);
+  // the ground
+  // in tiles, not one huge square: a triangle kilometres across loses depth precision, and the roads
+  // 7 cm above it flickered and vanished when seen from eye height
+  const grass = mat('grass'), T = 40;
+  for (let x = BOUNDS.x0 - 200; x < BOUNDS.x1 + 200; x += T) for (let z = BOUNDS.z0 - 200; z < BOUNDS.z1 + 200; z += T) B.flat(grass, [[x, z], [x + T, z], [x + T, z + T], [x, z + T]], 0, 1 / 6);
+  // and farther out, bigger squares a little lower, out to the fog
+  const X0 = BOUNDS.x0 - 200, X1 = BOUNDS.x1 + 200 + ((BOUNDS.x1 - BOUNDS.x0 + 400) % T ? T - (BOUNDS.x1 - BOUNDS.x0 + 400) % T : 0), Z0 = BOUNDS.z0 - 200, Z1 = BOUNDS.z1 + 200 + ((BOUNDS.z1 - BOUNDS.z0 + 400) % T ? T - (BOUNDS.z1 - BOUNDS.z0 + 400) % T : 0);
+  const F = 1400, S = 200;
+  for (let x = X0 - F; x < X1 + F; x += S) for (let z = Z0 - F; z < Z1 + F; z += S){
+    if (x >= X0 && x + S <= X1 && z >= Z0 && z + S <= Z1) continue;
+    const cx0 = Math.max(x, X0), cx1 = Math.min(x + S, X1), cz0 = Math.max(z, Z0), cz1 = Math.min(z + S, Z1);
+    if (cx0 < cx1 && cz0 < cz1){
+      // this big square overlaps the near tiles: draw only the parts outside them
+      for (const [a0, a1, b0, b1] of [[x, cx0, z, z + S], [cx1, x + S, z, z + S], [cx0, cx1, z, cz0], [cx0, cx1, cz1, z + S]]) if (a1 > a0 && b1 > b0) B.flat(grass, [[a0, b0], [a1, b0], [a1, b1], [a0, b1]], 0, 1 / 6);
+    } else B.flat(grass, [[x, z], [x + S, z], [x + S, z + S], [x, z + S]], 0, 1 / 6);
+  }
+
+  // ---- areas: water, fields, parking, woods ----
+  const waters = [];
+  for (const a of AREAS){
+    const P = toPts(a.p);
+    const kind = a.k;
+    if (kind === 'water'){ B.flat(mat('water', { roughness: 0.18, metalness: 0.1, color: 0xb8d0d8 }), P, Y.water, 1 / 12); fillPoly(P, WATER | NOTREE); waters.push(P); }
+    else if (kind === 'pitch'){ B.flat(mat('pitch'), P, Y.pitch, 1 / 8); fillPoly(P, FIELD | NOTREE); }
+    else if (kind === 'track'){ B.flat(mat('track'), P, Y.track, 1 / 4); fillPoly(P, FIELD | NOTREE); }
+    else if (kind === 'parking'){ B.flat(mat('asphalt'), P, Y.parking, 1 / 4); fillPoly(P, PAVED | NOTREE); }
+    else if (kind === 'pool'){ B.flat(mat('pool', { color: 0x4ab0d8, roughness: 0.2 }), P, Y.pool, 1); fillPoly(P, WATER | NOTREE); }
+    else if (kind === 'wood' || kind === 'wetland'){ B.flat(mat('wood_floor_ground'), P, Y.wood, 1 / 6); a.P = P; }
+  }
+
+  // ---- roads and paths ----
+  const asphalt = mat('asphalt'), walk = mat('path'), yellow = mat('line_yellow', { color: 0xe8c040, roughness: 0.7 });
+  const streams = mat('water');
+  for (const r of ROADS){
+    const P = toPts(r.p);
+    if (r.t === 'stream'){ B.ribbon(streams, P, r.w, Y.water + 0.005, 1 / 12); for (let i = 0; i + 1 < P.length; i++) markLine(P[i], P[i + 1], WATER | NOTREE, 1.2); continue; }
+    const isRoad = !['footway', 'path', 'cycleway', 'steps', 'pedestrian'].includes(r.t);
+    if (isRoad){
+      B.ribbon(asphalt, P, r.w, Y.road, 0.25);
+      // sidewalks along the town's streets (OpenStreetMap doesn't draw most of them)
+      if (['primary', 'secondary', 'tertiary', 'residential'].includes(r.t)) B.ribbon(walk, P, r.w + 4, Y.walk, 0.25);
+      if (['primary', 'secondary'].includes(r.t)){ B.ribbon(yellow, offsetLine(P, 0.12), 0.1, Y.line, 1); B.ribbon(yellow, offsetLine(P, -0.12), 0.1, Y.line, 1); }
+    } else B.ribbon(walk, P, r.w, Y.path, 0.25);
+    const w = isRoad && r.t !== 'service' ? r.w + 4 : r.w;
+    for (let i = 0; i + 1 < P.length; i++) markLine(P[i], P[i + 1], PAVED | NOTREE, w / 2);
+    if (r.n) r.P = P;
+  }
+
+  // ---- buildings ----
+  const list = BUILDINGS.map((b, i) => ({ ...b, P: toPts(b.p), i }));
+  for (const e of EXTRA){ list.push({ n: e.n, k: 'house', P: rectPts(e.x, e.z, e.w, e.d, e.rot), extra: e, i: list.length }); }
+  // houses that the map doesn't have yet: fill gaps along the town's streets, so South Main Street
+  // isn't empty on the side across from campus (marked as such on their panel)
+  for (const b of fillerHouses(list, R)) list.push(b);
+  const signs = new Signs();
+  // is (x, z) inside some building other than b? (a door must not open into the house next door)
+  const inOther = (b, x, z) => list.some((q) => q !== b && inPoly(x, z, q.P));
+  for (const b of list) building(B, b, signs, root, R, inOther);
+
+  // the quad, where Wilson Hall stood (1869–1978): a flagpole and a plaque
+  flagpole(B, -95, 92, root);
+  signs.add('Wilson Hall stood here', '1869–1978: dorm, dining hall, chapel, classrooms', -95, 98.5, Math.PI, 'plaque');
+  places.push({ name: 'The Quad (Wilson Hall)', title: 'The Quad: where Wilson Hall stood', kind: 'landmark', x: -95, z: 101, yaw: 0, info: { blurb: 'Wilson Hall, the school\'s first building, stood here from 1869 until it was pulled down in 1978: five storeys of Second Empire brick with a slate mansard roof and a belfry. It held dorm rooms, the dining hall, the library, classrooms, the chapel and a gym. Its bell is now in the Annenberg Hall lobby.' } });
+  places.push({ name: 'Peddie Lake', title: 'Peddie Lake', kind: 'landmark', x: 70, z: -120, yaw: Math.PI / 2, info: { blurb: 'The lake between the campus and downtown Hightstown, held back by the dam at Main Street.' } });
+  places.push({ name: 'Etra Road & South Main', title: 'Corner of Etra Road and South Main Street', kind: 'street', x: -248, z: 150, yaw: -Math.PI / 2, info: { blurb: 'The southwest corner of campus, with the houses around it.' } });
+  places.push({ name: 'Downtown (Main Street)', title: 'Downtown Hightstown', kind: 'street', x: -40, z: -505, yaw: 0, info: { blurb: 'Main Street at the lake, where South Main Street begins. Peddie began in 1864 at the First Baptist Church on Main Street.' } });
+
+  // ---- trees ----
+  plantTrees(root, list, R);
+  signs.build(root);
+  const meshes = B.build(root);
+  for (const m of meshes) m.userData.static = true;
+  return { root, meshes, places, named };
+}
+
+// a parallel line (for the road's yellow lines)
+function offsetLine(P, d){
+  return P.map((p, i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+    let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1;
+    return [p[0] - dz / l * d, p[1] + dx / l * d];
+  });
+}
+function rectPts(x, z, w, d, rot){
+  const c = Math.cos(rot), s = Math.sin(rot);
+  return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]);
+}
+
+// ---------- one building ----------
+const WALL_STYLES = ['clapboard_white', 'clapboard_cream', 'clapboard_yellow', 'clapboard_grey', 'clapboard_blue', 'clapboard_green'];
+function building(B, b, signs, root, R, inOther){
+  const info = b.n && INFO[b.n] || (b.extra || null) || {};
+  if (info.special === 'octagon'){
+    const [cx, cz] = centroid(b.P), oct = [];
+    for (let i = 0; i < 8; i++){ const a = -(i / 8) * Math.PI * 2 + Math.PI / 8; oct.push([cx + Math.cos(a) * 6.6, cz + Math.sin(a) * 6.6]); }
+    b.P = oct;
+  }
+  const P = b.P, A = Math.abs(areaXZ(P));
+  if (A < 6) return;
+  const o = obb(P), rect = A / o.area;
+  const kind = info.kind || (b.k === 'house' || b.k === 'detached' || b.k === 'residential' ? 'house' : b.k === 'garage' || b.k === 'shed' ? 'shed' : b.k === 'apartments' ? 'apartments' : b.k === 'dormitory' ? 'dorm' : b.k === 'school' ? 'academic' : b.k === 'church' ? 'church' : A < 330 ? 'house' : 'town');
+  let style = info.style, roof = info.roof, lv = info.lv || +b.lv || 0, storey = info.storey || 3.3;
+  if (!style){
+    if (kind === 'house'){ style = WALL_STYLES[(b.i * 7) % WALL_STYLES.length]; }
+    else if (kind === 'shed'){ style = 'clapboard_grey'; }
+    else if (kind === 'apartments'){ style = 'brick_tan'; }
+    else if (kind === 'dorm' || kind === 'academic'){ style = 'brick_windows'; }
+    else style = A > 1500 ? 'panel' : 'brick_dark';
+  }
+  if (!lv) lv = kind === 'shed' ? 1 : kind === 'house' ? 2 : A > 2500 ? 1 : 2;
+  if (kind === 'house' || kind === 'shed') storey = 2.9;
+  if (A > 2500 && !info.lv){ storey = 6; }
+  if (!roof) roof = kind === 'house' || kind === 'shed' ? (rect > 0.78 ? 'gable' : 'mansard') : kind === 'church' ? 'gable' : A > 1200 ? 'flat' : rect > 0.8 ? 'hip' : 'flat';
+  // a gable or hip roof covers the outline's bounding rectangle, so on an L-shaped or ragged outline it
+  // would hang in the air past the walls: those get a mansard, which follows the outline
+  if ((roof === 'gable' || roof === 'hip') && rect < 0.9) roof = rect < 0.55 && kind !== 'house' ? 'flat' : 'mansard';
+  // a sliver of height per building, so two that touch never share a roof plane
+  const h = lv * storey + (b.i % 7) * 0.035;
+  const wallMat = mat(style), bay = info.special === 'chapel' ? 4.2 : kind === 'house' || kind === 'shed' ? 3.6 : style === 'panel' ? 8 : 3.4;
+  const enter = info.enter && !b.filler;
+  const roofMat = kind === 'house' || kind === 'shed' ? mat('shingle') : mat('slate');
+
+  // which side faces the street or a path: the door goes there
+  const door = doorEdge(P);
+  let interior = null;
+  if (enter){
+    interior = buildInterior(B, b, info, { P, o, h, storey, wallMat, bay, door, blocked: (x, z) => inOther(b, x, z) });
+    if (!interior) fillPoly(P, BLOCK | NOTREE);
+  } else {
+    let u = 0;
+    for (let k = 0; k < P.length; k++){
+      const a = P[k], c = P[(k + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      B.wall(wallMat, a, c, 0, h, outward(P, a, c), bay, storey, u); u += L;
+    }
+    fillPoly(P, BLOCK | NOTREE);
+  }
+  fillPoly(inset(P, -3), NOTREE);
+
+  // the roof
+  const plain = style.startsWith('brick') ? mat('brick_plain') : wallMat;
+  let top = h;
+  if (info.special === 'octagon') pyramidRoof(B, P, h, roofMat, 2.2, true);
+  else if (roof === 'gable' || roof === 'hip') top = h + roofRect(B, roofMat, gableMat(style), o, h, roof, info.kind === 'chapel' ? CHAPEL_PITCH : kind === 'house' ? 0.8 : 0.55);
+  else if (roof === 'mansard') top = kind === 'house' || kind === 'shed' ? mansard(B, P, h, roofMat, 1.6, 2.2) : mansard(B, P, h, roofMat, 2.6, 3.6);
+  else flatRoof(B, P, h, plain, kind === 'house');
+
+  // the door, a step, maybe a porch
+  if (door && !enter){
+    const [a, c] = [P[door.k], P[(door.k + 1) % P.length]], n = outward(P, a, c);
+    const t = 0.5, x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t;
+    const yaw = Math.atan2(n[0], n[1]);
+    B.box(mat(kind === 'house' ? 'door_white' : 'door'), x + n[0] * 0.04, 1.2, z + n[1] * 0.04, kind === 'house' ? 1.0 : 1.8, 2.4, 0.06, yaw, 1);
+    if (kind === 'house' && (info.porch || (b.i % 3 === 0 && door.L > 6))) porch(B, a, c, n, Math.min(door.L - 1, 7), h);
+    else B.box(mat('step', { color: 0xb0aaa0 }), x + n[0] * 0.5, 0.1, z + n[1] * 0.5, kind === 'house' ? 1.6 : 2.6, 0.2, 0.9, yaw, 1);
+    door.x = x + n[0] * 3; door.z = z + n[1] * 3; door.yaw = yaw;
+  } else if (door && interior){ door.x = interior.door.x; door.z = interior.door.z; door.yaw = interior.door.yaw; }
+
+  // landmarks
+  if (info.special === 'chapel') steeple(B, P, o, h);
+  if (info.special === 'temple') templeFront(B, P, h);
+  if (info.special === 'dome') dome(B, P, h);
+  if (info.special === 'cupola') cupola(B, o.cx, o.cz, top, 1.4);
+  if (info.special === 'octagon') porchRing(B, P, 2.2, 3.0);
+  if (info.special === 'sloan'){ sloanHouse(B, P, o, h); }
+
+  // a sign, the list of places
+  if (b.n){
+    const title = info.title || b.n;
+    const d = door || { x: o.cx, z: o.cz, yaw: 0 };
+    if (door){
+      const [a, c] = [P[door.k], P[(door.k + 1) % P.length]], n = outward(P, a, c);
+      const sx = (a[0] + c[0]) / 2 + n[0] * (enter ? 4.2 : 3.2) + (c[0] - a[0]) / door.L * 2.6, sz = (a[1] + c[1]) / 2 + n[1] * (enter ? 4.2 : 3.2) + (c[1] - a[1]) / door.L * 2.6;
+      signs.add(title, info.since ? 'Built ' + info.since : kind === 'dorm' ? 'Dormitory' : '', sx, sz, Math.atan2(n[0], n[1]));
+      markDisc(sx, sz, 0.3, BLOCK);
+    }
+    const place = { name: b.n, title, kind, x: d.x, z: d.z, yaw: d.yaw, poly: P, info, interior, h };
+    places.push(place); named.push(place);
+  } else if (b.filler || b.k === 'house' || b.no){
+    named.push({ name: b.no ? `${b.no} ${b.st || ''}`.trim() : 'House', title: b.no ? `${b.no} ${b.st || ''}`.trim() : b.filler ? 'A house (placeholder)' : 'A house', kind, poly: P, filler: b.filler,
+      info: { blurb: b.filler ? 'The map data has no buildings on this stretch yet, so this house stands in for the real ones. Send a photo or a memory of what was here and it can be made right.' : 'A house in Hightstown.' } });
+  }
+}
+
+// the same wall without windows, for gable ends
+function gableMat(style){
+  if (style.startsWith('clapboard')) return mat(style + '_plain', { tex: style.replace('clapboard', 'siding') });
+  if (style.startsWith('brick')) return mat('brick_plain');
+  return mat(style);
+}
+// the edge nearest a road or path (and long enough for a door)
+function doorEdge(P){
+  let best = null;
+  for (let k = 0; k < P.length; k++){
+    const a = P[k], c = P[(k + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (L < 3) continue;
+    const n = outward(P, a, c), mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+    let d = 40;
+    for (let s = 1; s < 40; s += 1){ if (cellAt(mx + n[0] * s, mz + n[1] * s) & PAVED){ d = s; break; } }
+    const score = d - Math.min(L, 12) * 0.15;
+    if (!best || score < best.score) best = { k, L, score, d };
+  }
+  return best;
+}
+
+function flatRoof(B, P, h, plain, low){
+  B.flat(mat('flatroof'), P, h + (low ? 0 : 0.3), 1 / 4);
+  if (!low){
+    // parapet: a short wall above the roof all round, and its top
+    for (let k = 0; k < P.length; k++){ const a = P[k], c = P[(k + 1) % P.length]; B.wall(plain, a, c, h, h + 0.7, outward(P, a, c), 3.4, 3.3); }
+    const I = inset(P, 0.3);
+    for (let k = 0; k < P.length; k++){
+      const a = P[k], c = P[(k + 1) % P.length], ia = I[k], ic = I[(k + 1) % P.length];
+      B.quad(mat('coping', { color: 0xd8d0c0 }), [a[0], h + 0.7, a[1]], [c[0], h + 0.7, c[1]], [ic[0], h + 0.7, ic[1]], [ia[0], h + 0.7, ia[1]], [0, 0], [1, 0], [1, 1], [0, 1], [0, 1, 0]);
+      B.wall(plain, ic, ia, h + 0.3, h + 0.7, outward(I, ic, ia).map((v) => -v), 3.4, 3.3);
+    }
+  }
+}
+// sloping sides that follow the outline (d metres in, rising by rise), then a flat top; returns the rise
+function mansard(B, P, h, roofMat, d, rise){
+  const I = inset(P, d);
+  for (let k = 0; k < P.length; k++){
+    const a = P[k], c = P[(k + 1) % P.length], ia = I[k], ic = I[(k + 1) % P.length], n = outward(P, a, c);
+    const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    B.quad(roofMat, [a[0], h, a[1]], [c[0], h, c[1]], [ic[0], h + rise, ic[1]], [ia[0], h + rise, ia[1]], [0, 0], [L / 4, 0], [L / 4, 0.7], [0, 0.7], [n[0], 0.7, n[1]]);
+  }
+  B.flat(roofMat, I, h + rise, 1 / 4);
+  return h + rise;
+}
+function pyramidRoof(B, P, h, roofMat, rise, lantern){
+  const [cx, cz] = centroid(P);
+  for (let k = 0; k < P.length; k++){
+    const a = P[k], c = P[(k + 1) % P.length], n = outward(P, a, c);
+    B.tri(roofMat, [a[0], h, a[1]], [c[0], h, c[1]], [cx, h + rise, cz], [0, 0], [1, 0], [0.5, 1], [n[0], 1, n[1]]);
+  }
+  if (lantern){
+    // the glazed lantern on top of the Octagon House
+    const lp = []; for (let i = 0; i < 8; i++){ const a = i / 8 * Math.PI * 2 + Math.PI / 8; lp.push([cx + Math.cos(a) * 1.5, cz + Math.sin(a) * 1.5]); }
+    for (let k = 0; k < 8; k++){ const a = lp[k], c = lp[(k + 1) % 8]; B.wall(mat('lantern_glass', { tex: 'clapboard_white', color: 0xffffff }), a, c, h + rise - 0.6, h + rise + 1.4, outward(lp, a, c), 1.2, 2.0); }
+    pyramidRoof(B, lp, h + rise + 1.4, roofMat, 0.8, false);
+  }
+}
+// a porch along one wall: floor, posts, a roof
+function porch(B, a, c, n, len, h){
+  const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+  const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, depth = 2.4, yaw = Math.atan2(n[0], n[1]);
+  const wood = mat('porch_white', { color: 0xf0ece4 });
+  B.box(mat('porch_floor', { color: 0x8a7a68 }), mx + n[0] * depth / 2, 0.25, mz + n[1] * depth / 2, len, 0.5, depth, yaw, 1);
+  for (const s of [-0.5, -0.17, 0.17, 0.5]){ const px = mx + ux * s * (len - 0.3) + n[0] * (depth - 0.2), pz = mz + uz * s * (len - 0.3) + n[1] * (depth - 0.2); B.box(wood, px, 1.65, pz, 0.18, 2.3, 0.18, yaw, 1); markDisc(px, pz, 0.2, BLOCK); }
+  B.box(mat('shingle'), mx + n[0] * (depth / 2 + 0.1), 2.85, mz + n[1] * (depth / 2 + 0.1), len + 0.4, 0.14, depth + 0.4, yaw, 0.25);
+  void h;
+}
+// a verandah all the way round (the Octagon House)
+function porchRing(B, P, depth, y){
+  const O = inset(P, -depth), wood = mat('porch_white', { color: 0xf0ece4 });
+  B.flat(mat('porch_floor', { color: 0x8a7a68 }), O, 0.4, 1);
+  for (let k = 0; k < P.length; k++){
+    const a = P[k], c = P[(k + 1) % P.length], oa = O[k], oc = O[(k + 1) % P.length], n = outward(P, a, c);
+    B.quad(mat('shingle'), [oa[0], y, oa[1]], [oc[0], y, oc[1]], [c[0], y + 0.6, c[1]], [a[0], y + 0.6, a[1]], [0, 0], [1, 0], [1, 1], [0, 1], [n[0], 1, n[1]]);
+    B.quad(mat('soffit', { color: 0xf0ece4 }), [oa[0], y - 0.02, oa[1]], [oc[0], y - 0.02, oc[1]], [c[0], y + 0.58, c[1]], [a[0], y + 0.58, a[1]], [0, 0], [1, 0], [1, 1], [0, 1], [0, -1, 0]);
+    B.wall(mat('porch_floor'), oa, oc, 0, 0.4, n, 1, 1);
+    B.box(wood, oa[0], (0.4 + y) / 2, oa[1], 0.18, y - 0.4, 0.18, 0, 1);
+    markDisc(oa[0], oa[1], 0.2, BLOCK);
+  }
+  fillPoly(O, NOTREE);
+}
+// the chapel's white steeple at the end that faces the quad, and a portico with columns
+function steeple(B, P, o, h){
+  const s = chapelEnd(o), ridge = h + o.W * CHAPEL_PITCH, T = ridge + 1.6;
+  const ex = o.cx + o.ux * o.L * s, ez = o.cz + o.uz * o.L * s;
+  const white = mat('white_trim', { color: 0xf4f2ec, roughness: 0.6 }), yaw = Math.atan2(o.ux * s, o.uz * s);
+  // the tower stands on the roof just behind the front wall: brick, then white stages and a spire
+  const tx = ex - o.ux * s * 2.8, tz = ez - o.uz * s * 2.8;
+  B.box(mat('brick_plain'), tx, (h + 0.4 + T) / 2, tz, 4.6, T - h - 0.4, 4.6, yaw, 0.3);
+  B.box(white, tx, T + 0.15, tz, 5.0, 0.3, 5.0, yaw, 1);
+  B.box(white, tx, T + 2.3, tz, 3.6, 4, 3.6, yaw, 1);
+  B.box(mat('louvre', { color: 0x3a3a3a }), tx, T + 2.5, tz, 3.7, 2.2, 1.2, yaw, 1);
+  B.box(mat('louvre'), tx, T + 2.5, tz, 1.2, 2.2, 3.7, yaw, 1);
+  B.box(white, tx, T + 4.45, tz, 4.0, 0.3, 4.0, yaw, 1);
+  B.cyl(white, tx, T + 4.6, tz, 1.5, 1.4, 2.6, 8);
+  B.cyl(white, tx, T + 7.2, tz, 1.45, 0, 9, 8);
+  B.cyl(mat('gold', { color: 0xd8b040, metalness: 0.6, roughness: 0.3 }), tx, T + 16.1, tz, 0.12, 0.12, 0.7, 6);
+  // portico: four columns and a pediment in front of the door
+  const px = ex + o.ux * s * 2.6, pz = ez + o.uz * s * 2.6;
+  for (const t of [-0.75, -0.25, 0.25, 0.75]){
+    const cx = px + o.vx * t * 7.2, cz = pz + o.vz * t * 7.2;
+    B.cyl(white, cx, 0.3, cz, 0.36, 0.3, 6.2, 12); B.box(white, cx, 0.15, cz, 0.9, 0.3, 0.9, yaw, 1);
+    markDisc(cx, cz, 0.4, BLOCK);
+  }
+  B.box(mat('step', { color: 0xb0aaa0 }), ex + o.ux * s * 1.7, 0.15, ez + o.uz * s * 1.7, 8.6, 0.3, 3.4, yaw, 1);
+  B.box(white, px - o.ux * s * 1.2, 6.75, pz - o.uz * s * 1.2, 8.4, 0.5, 3.4, yaw, 1);
+  // pediment: a triangle prism
+  const P0 = (t, y, d) => [px - o.ux * s * d + o.vx * t, y, pz - o.uz * s * d + o.vz * t];
+  B.tri(white, P0(-4.2, 7.0, -0.5), P0(4.2, 7.0, -0.5), P0(0, 9.0, -0.5), [0, 0], [1, 0], [0.5, 1], [o.ux * s, 0, o.uz * s]);
+  B.quad(mat('slate'), P0(-4.4, 6.95, -0.6), P0(0, 9.1, -0.6), P0(0, 9.1, 2.62), P0(-4.4, 6.95, 2.62), [0, 0], [1, 0], [1, 1], [0, 1], [-o.vx, 1, -o.vz]);
+  B.quad(mat('slate'), P0(4.4, 6.95, -0.6), P0(0, 9.1, -0.6), P0(0, 9.1, 2.62), P0(4.4, 6.95, 2.62), [0, 0], [1, 0], [1, 1], [0, 1], [o.vx, 1, o.vz]);
+}
+// Annenberg Hall: four Corinthian columns under a pediment, on the side facing the quad
+function templeFront(B, P, h){
+  const quad = [-95, 92];
+  let best = null;
+  for (let k = 0; k < P.length; k++){
+    const a = P[k], c = P[(k + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 10) continue;
+    const n = outward(P, a, c), mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+    const toward = ((quad[0] - mx) * n[0] + (quad[1] - mz) * n[1]) / Math.hypot(quad[0] - mx, quad[1] - mz);
+    if (!best || toward > best.toward) best = { a, c, n, L, mx, mz, toward };
+  }
+  if (!best) return;
+  const { a, c, n, L, mx, mz } = best, ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, yaw = Math.atan2(n[0], n[1]);
+  const white = mat('stone_white', { color: 0xece6d8, roughness: 0.7 }), W = Math.min(16, L - 2), D = 4.5, ch = h - 2.6;
+  B.box(mat('step', { color: 0xb0aaa0 }), mx + n[0] * D / 2, 0.45, mz + n[1] * D / 2, W + 2, 0.9, D + 1, yaw, 1);
+  for (const t of [-0.5, -1 / 6, 1 / 6, 0.5]){
+    const cx = mx + ux * t * W + n[0] * (D - 0.6), cz = mz + uz * t * W + n[1] * (D - 0.6);
+    B.box(white, cx, 1.1, cz, 1.3, 0.4, 1.3, yaw, 1); B.cyl(white, cx, 1.3, cz, 0.5, 0.42, ch - 1.8, 16);
+    B.cyl(white, cx, ch - 0.5, cz, 0.42, 0.62, 0.55, 12);     // the capital
+    markDisc(cx, cz, 0.6, BLOCK);
+  }
+  B.box(white, mx + n[0] * D / 2, ch + 0.4, mz + n[1] * D / 2, W + 1.6, 1.0, D + 0.4, yaw, 1);
+  const P0 = (t, y, d) => [mx + ux * t + n[0] * d, y, mz + uz * t + n[1] * d];
+  B.tri(white, P0(-(W / 2 + 0.8), ch + 0.9, D + 0.2), P0(W / 2 + 0.8, ch + 0.9, D + 0.2), P0(0, ch + 3.4, D + 0.2), [0, 0], [1, 0], [0.5, 1], [n[0], 0, n[1]]);
+  B.quad(mat('slate'), P0(-(W / 2 + 1), ch + 0.85, D + 0.4), P0(0, ch + 3.5, D + 0.4), P0(0, ch + 3.5, -0.1), P0(-(W / 2 + 1), ch + 0.85, -0.1), [0, 0], [1, 0], [1, 1], [0, 1], [-ux, 1, -uz]);
+  B.quad(mat('slate'), P0(W / 2 + 1, ch + 0.85, D + 0.4), P0(0, ch + 3.5, D + 0.4), P0(0, ch + 3.5, -0.1), P0(W / 2 + 1, ch + 0.85, -0.1), [0, 0], [1, 0], [1, 1], [0, 1], [ux, 1, uz]);
+  B.box(mat('door'), mx + n[0] * 0.05, 1.9, mz + n[1] * 0.05, 2.4, 3.0, 0.08, yaw, 1);
+  // the frieze with its motto
+  frieze(B, mx + n[0] * (D + 0.42), ch + 0.4, mz + n[1] * (D + 0.42), yaw, W);
+}
+let friezeMat = null;
+function frieze(B, x, y, z, yaw, W){
+  if (!friezeMat){
+    const tc = textCanvas(1024, 64), g = tc.ctx;
+    g.fillStyle = '#ece6d8'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#5a5040'; g.font = 'bold 38px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('M E M O R I A L   H A L L', 512, 34); tc.tex.needsUpdate = true;
+    friezeMat = new THREE.MeshStandardMaterial({ map: tc.tex, roughness: 0.7 });
+  }
+  const c = Math.cos(yaw), s = Math.sin(yaw), hw = W / 2;
+  const P = (dx, dy) => [x + dx * c, y + dy, z - dx * s];
+  B.quad(friezeMat, P(-hw, -0.4), P(hw, -0.4), P(hw, 0.4), P(-hw, 0.4), [0, 0], [1, 0], [1, 1], [0, 1], [s, 0, c]);
+}
+function dome(B, P, h){
+  // the observatory is the round corner of the outline (a run of short edges); fall back to the west end
+  const n = P.length, round = [];
+  for (let k = 0; k < n; k++){
+    const a = P[(k - 1 + n) % n], p = P[k], b = P[(k + 1) % n];
+    if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 1.7 && Math.hypot(b[0] - p[0], b[1] - p[1]) < 1.7) round.push(p);
+  }
+  let x, z;
+  if (round.length >= 3){ [x, z] = centroid(round); }
+  else { let best = P[0]; for (const p of P) if (p[0] < best[0]) best = p; const [cx, cz] = centroid(P), dx = best[0] - cx, dz = best[1] - cz, l = Math.hypot(dx, dz) || 1; x = best[0] - dx / l * 2.6; z = best[1] - dz / l * 2.6; }
+  const r = round.length >= 3 ? Math.max(1.8, Math.min(2.8, Math.max(...round.map((p) => Math.hypot(p[0] - x, p[1] - z))))) : 2.4;
+  B.cyl(mat('brick_plain'), x, h - 0.5, z, r, r, 3.8, 16);
+  B.cyl(mat('white_trim', { color: 0xf4f2ec }), x, h + 3.3, z, r + 0.15, r + 0.15, 0.3, 16);
+  const g = new THREE.SphereGeometry(r, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  addGeo(B, g, mat('copper'), x, h + 3.6, z);
+}
+function cupola(B, x, z, y, s){
+  const white = mat('white_trim', { color: 0xf4f2ec });
+  B.box(white, x, y, z, s * 2, s * 1.4, s * 2, 0, 1);
+  B.box(mat('louvre', { color: 0x3a3a3a }), x, y, z, s * 2.05, s * 0.8, s * 1.1, 0, 1);
+  B.cyl(mat('copper'), x, y + s * 0.7, z, s * 1.35, 0, s * 1.6, 4);
+}
+function sloanHouse(B, P, o, h){
+  // the cross-shaped plan: a second wing across the first, a square cupola, a deep bracketed cornice
+  const style = mat('clapboard_cream'), W = 4.5;
+  const P2 = rectPts(o.cx, o.cz, o.L * 2 + 4, W * 2, o.yaw + Math.PI / 2);
+  let u = 0;
+  for (let k = 0; k < 4; k++){ const a = P2[k], c = P2[(k + 1) % 4], L = Math.hypot(c[0] - a[0], c[1] - a[1]); B.wall(style, a, c, 0, h - 0.1, outward(P2, a, c), 3.6, 2.9, u); u += L; }
+  fillPoly(P2, BLOCK | NOTREE);
+  B.flat(mat('flatroof'), P2, h - 0.1, 1 / 4);
+  for (const Q of [P, P2]) for (let k = 0; k < 4; k++){
+    const a = Q[k], c = Q[(k + 1) % 4], n = outward(Q, a, c), O = [[a[0] + n[0] * 0.7, a[1] + n[1] * 0.7], [c[0] + n[0] * 0.7, c[1] + n[1] * 0.7]];
+    B.quad(mat('soffit', { color: 0xf0ece4 }), [a[0], h - 0.4, a[1]], [c[0], h - 0.4, c[1]], [O[1][0], h - 0.2, O[1][1]], [O[0][0], h - 0.2, O[0][1]], [0, 0], [1, 0], [1, 1], [0, 1], [0, -1, 0]);
+    B.wall(mat('white_trim', { color: 0xf4f2ec }), O[0], O[1], h - 0.2, h + 0.3, n, 1, 1);
+  }
+  cupola(B, o.cx, o.cz, h + 1.1, 1.6);
+  // the verandah across the front (toward South Main Street, the east side)
+  let best = 0, bx = -1e9;
+  for (let k = 0; k < 4; k++){ const a = P2[k], c = P2[(k + 1) % 4], n = outward(P2, a, c); if (n[0] > bx){ bx = n[0]; best = k; } }
+  const a = P2[best], c = P2[(best + 1) % 4];
+  porch(B, a, c, outward(P2, a, c), Math.hypot(c[0] - a[0], c[1] - a[1]) - 0.5, h);
+}
+function addGeo(B, g, m, x, y, z){
+  g = g.index ? g.toNonIndexed() : g;
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  const part = B.part(m);
+  for (let i = 0; i < p.count; i++){ part.pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); part.nrm.push(n.getX(i), n.getY(i), n.getZ(i)); part.uv.push(uv.getX(i), uv.getY(i)); }
+}
+export { addGeo, fillPoly, rectPts, markDisc };
+
+function flagpole(B, x, z, root){
+  B.cyl(mat('white_trim', { color: 0xf4f2ec }), x, 0, z, 0.12, 0.06, 14, 8);
+  B.cyl(mat('gold', { color: 0xd8b040, metalness: 0.6, roughness: 0.3 }), x, 14, z, 0.14, 0.14, 0.25, 8);
+  B.cyl(mat('step', { color: 0xb0aaa0 }), x, 0, z, 1.6, 1.6, 0.2, 16);
+  markDisc(x, z, 0.4, BLOCK);
+  // the flag (its own mesh, so it can wave)
+  const tc = textCanvas(256, 136), g = tc.ctx;
+  for (let i = 0; i < 13; i++){ g.fillStyle = i % 2 ? '#ffffff' : '#b22234'; g.fillRect(0, i * 136 / 13, 256, 136 / 13 + 1); }
+  g.fillStyle = '#3c3b6e'; g.fillRect(0, 0, 104, 73); g.fillStyle = '#fff';
+  for (let r = 0; r < 9; r++) for (let c = 0; c < (r % 2 ? 5 : 6); c++){ g.beginPath(); g.arc(8 + c * 17 + (r % 2 ? 8 : 0), 5 + r * 7.6, 1.8, 0, 7); g.fill(); }
+  tc.tex.needsUpdate = true;
+  const geo = new THREE.PlaneGeometry(2.6, 1.4, 12, 1); geo.translate(1.3, 0, 0);
+  const flag = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tc.tex, side: THREE.DoubleSide, roughness: 0.8 }));
+  flag.position.set(x + 0.08, 13.2, z); flag.castShadow = true;
+  root.add(flag);
+  const base = geo.attributes.position.array.slice();
+  flag.userData.wave = (t) => {
+    const a = geo.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3){ const u = base[i]; a[i + 2] = Math.sin(u * 2.2 - t * 5) * 0.12 * u; }
+    geo.attributes.position.needsUpdate = true;
+  };
+  root.userData.flag = flag;
+}
+
+// houses where the map has none: walk the town's streets, and every ~18 m on each side, if the lot is
+// empty (no building, road, water or field within its footprint), put a house facing the street
+function fillerHouses(list, R){
+  const out = [];
+  const near = (x, z, r) => { for (let dz = -r; dz <= r; dz += 1.5) for (let dx = -r; dx <= r; dx += 1.5){ const c = cellAt(x + dx, z + dz); if (c & (BLOCK | WATER | FIELD | PAVED | NOTREE)) return true; } return false; };
+  // mark the mapped buildings first so houses don't land on them
+  for (const b of list) fillPoly(inset(b.P, -4), NOTREE);
+  for (const r of ROADS){
+    if (!r.n || !['residential', 'primary', 'secondary', 'tertiary'].includes(r.t)) continue;
+    if (/Turnpike|Etra|Franklin|Mercer|Stockton/.test(r.n) && r.n !== 'South Main Street') continue;
+    const P = toPts(r.p);
+    for (let i = 0; i + 1 < P.length; i++){
+      const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 10) continue;
+      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+      for (let s = 9; s < L - 9; s += 18){
+        for (const side of [-1, 1]){
+          const nx = -uz * side, nz = ux * side, off = r.w / 2 + 2 + 5 + 6;
+          const x = a[0] + ux * s + nx * off, z = a[1] + uz * s + nz * off;
+          if (x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) continue;
+          if (near(x, z, 6)) continue;
+          // campus land: keep it open (the map has every Peddie building)
+          if (x > -215 && x < 420 && z > -280 && z < 420) continue;
+          const w = 8 + R() * 3, d = 9 + R() * 4, yaw = Math.atan2(nx, nz);
+          const Pts = rectPts(x, z, w, d, yaw);
+          fillPoly(inset(Pts, -3), NOTREE);
+          out.push({ k: 'house', P: Pts, i: list.length + out.length, filler: true });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// ---------- signs: one canvas for all of them ----------
+class Signs {
+  constructor(){ this.items = []; }
+  add(title, sub, x, z, yaw, kind = 'post'){ this.items.push({ title, sub, x, z, yaw, kind }); }
+  build(root){
+    const n = this.items.length, cols = 4, rows = Math.ceil(n / cols), W = 512, H = 160;
+    const tc = textCanvas(W * cols, Math.max(H, H * rows)), g = tc.ctx;
+    const B = new Builder(), post = mat('sign_post', { color: 0x2a2a2a, roughness: 0.6 });
+    const face = new THREE.MeshStandardMaterial({ map: tc.tex, roughness: 0.6 }); face.name = 'signs';
+    this.items.forEach((it, i) => {
+      const cx = (i % cols) * W, cy = Math.floor(i / cols) * H;
+      const plaque = it.kind === 'plaque';
+      g.fillStyle = plaque ? '#5a4a2a' : '#1e3a2a'; g.fillRect(cx, cy, W, H);
+      g.strokeStyle = plaque ? '#d8b860' : '#f4ead0'; g.lineWidth = 6; g.strokeRect(cx + 8, cy + 8, W - 16, H - 16);
+      g.fillStyle = plaque ? '#f4e0a0' : '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      let fs = 52; g.font = `bold ${fs}px Georgia, serif`; while (g.measureText(it.title).width > W - 40 && fs > 22){ fs -= 2; g.font = `bold ${fs}px Georgia, serif`; }
+      g.fillText(it.title, cx + W / 2, cy + (it.sub ? 64 : H / 2));
+      if (it.sub){ let f2 = 30; g.font = `${f2}px Georgia, serif`; while (g.measureText(it.sub).width > W - 40 && f2 > 16){ f2 -= 1; g.font = `${f2}px Georgia, serif`; } g.fillStyle = '#e8dcb8'; g.fillText(it.sub, cx + W / 2, cy + 114); }
+      // the board: 1.8 m by 0.56 m, on two posts, facing out along yaw
+      const c = Math.cos(it.yaw), s = Math.sin(it.yaw), hw = 0.9, y0 = plaque ? 0.5 : 0.75, y1 = y0 + 0.56;
+      const P = (dx, y, dz) => [it.x + dx * c + dz * s, y, it.z - dx * s + dz * c];
+      const u0 = cx / (W * cols), u1 = (cx + W) / (W * cols), v0 = 1 - (cy + H) / (H * rows), v1 = 1 - cy / (H * rows);
+      B.quad(face, P(-hw, y0, 0.03), P(hw, y0, 0.03), P(hw, y1, 0.03), P(-hw, y1, 0.03), [u0, v0], [u1, v0], [u1, v1], [u0, v1], [s, 0, c]);
+      B.quad(face, P(hw, y0, -0.03), P(-hw, y0, -0.03), P(-hw, y1, -0.03), P(hw, y1, -0.03), [u0, v0], [u1, v0], [u1, v1], [u0, v1], [-s, 0, -c]);
+      B.box(post, it.x, (y1 + y0) / 2, it.z, 1.86, y1 - y0 + 0.06, 0.05, it.yaw, 1);
+      for (const dx of [-0.8, 0.8]){ const p = P(dx, 0, 0); B.box(post, p[0], y0 / 2, p[2], 0.08, y0, 0.08, it.yaw, 1); }
+    });
+    tc.tex.needsUpdate = true;
+    B.build(root, { shadows: true });
+  }
+}
+
+// ---------- trees ----------
+function plantTrees(root, list, R){
+  const spots = [];
+  const ok = (x, z) => { const c = cellAt(x, z); return !(c & (BLOCK | PAVED | WATER | NOTREE | FIELD)); };
+  // along streets
+  for (const r of ROADS){
+    if (!['residential', 'primary', 'secondary', 'tertiary'].includes(r.t)) continue;
+    const P = toPts(r.p);
+    for (let i = 0; i + 1 < P.length; i++){
+      const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+      for (let s = R() * 10; s < L; s += 11 + R() * 6) for (const side of [-1, 1]){
+        if (R() < 0.35) continue;
+        const off = r.w / 2 + 3.2 + R() * 1.5, x = a[0] + ux * s - uz * side * off, z = a[1] + uz * s + ux * side * off;
+        if (ok(x, z)) spots.push([x, z, 0]);
+      }
+    }
+  }
+  // campus lawns and back gardens: scattered
+  for (let k = 0; k < 9000 && spots.length < 1500; k++){
+    const x = BOUNDS.x0 + R() * (BOUNDS.x1 - BOUNDS.x0), z = BOUNDS.z0 + R() * (BOUNDS.z1 - BOUNDS.z0);
+    if (!ok(x, z)) continue;
+    // fewer in the open middle of campus (the quad, the fields)
+    if (Math.hypot(x + 95, z - 92) < 28) continue;
+    if (R() < 0.55) continue;
+    spots.push([x, z, R() < 0.12 ? 1 : 0]);
+  }
+  // the woods by the lake: dense
+  for (const a of AREAS){
+    if (a.k !== 'wood' && a.k !== 'wetland') continue;
+    const P = toPts(a.p); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const p of P){ x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    const n = Math.min(900, Math.abs(areaXZ(P)) / 60);
+    for (let k = 0; k < n * 3 && n > 0; k++){
+      const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0);
+      if (x < BOUNDS.x0 - 30 || x > BOUNDS.x1 + 30 || z < BOUNDS.z0 - 30 || z > BOUNDS.z1 + 30) continue;
+      if (inPoly(x, z, P) && ok(x, z) && R() < 0.4) spots.push([x, z, R() < 0.2 ? 1 : 0]);
+    }
+  }
+  if (spots.length > 1800) spots.length = 1800;
+  const N = spots.length;
+  // few triangles each: there are well over a thousand trees
+  const trunkG = new THREE.CylinderGeometry(0.16, 0.26, 1, 5, 1, true); trunkG.translate(0, 0.5, 0);
+  const leafG = new THREE.DodecahedronGeometry(1, 0);
+  const pineG = new THREE.ConeGeometry(1, 1, 8); pineG.translate(0, 0.5, 0);
+  const trunks = new THREE.InstancedMesh(trunkG, mat('bark', { color: 0x5a4636 }), N);
+  const nl = spots.filter((s) => !s[2]).length;
+  const leaves = new THREE.InstancedMesh(leafG, mat('leaves', { color: 0xffffff, roughness: 0.85, flatShading: true }), nl);
+  const pines = new THREE.InstancedMesh(pineG, mat('pine', { color: 0x2e4a2a, roughness: 0.9, flatShading: true }), Math.max(1, N - nl));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  const greens = [0x4a7a34, 0x5a8a3a, 0x3e6a2e, 0x6a8a3a, 0x8a9a3a, 0xb08a30, 0xc06a28];
+  let li = 0, pi = 0;
+  spots.forEach(([x, z, pine], i) => {
+    const s = 0.8 + R() * 0.6, th = (pine ? 1.4 : 3.2) * s;
+    m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(s, th, s)); trunks.setMatrixAt(i, m);
+    if (pine){ m.compose(new THREE.Vector3(x, th * 0.6, z), q.identity(), new THREE.Vector3(2.2 * s, 7.5 * s, 2.2 * s)); pines.setMatrixAt(pi++, m); }
+    else {
+      const r = (2.4 + R() * 1.6) * s;
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6);
+      m.compose(new THREE.Vector3(x, th + r * 0.7, z), q, new THREE.Vector3(r, r * (0.85 + R() * 0.3), r)); leaves.setMatrixAt(li, m);
+      // early autumn: mostly green, a few turning
+      leaves.setColorAt(li, col.set(greens[R() < 0.8 ? (R() * 5) | 0 : 5 + ((R() * 2) | 0)])); li++;
+    }
+    markDisc(x, z, 0.25, BLOCK);
+  });
+  for (const t of [trunks, leaves, pines]){ t.castShadow = true; t.receiveShadow = true; t.instanceMatrix.needsUpdate = true; t.computeBoundingSphere(); root.add(t); }
+  if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+  root.userData.treeCount = N;
+}
+export { tex };

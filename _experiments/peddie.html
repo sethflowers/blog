@@ -1,0 +1,211 @@
+---
+title: Peddie
+description: Walk around the Peddie School campus and South Main Street in Hightstown, NJ, on an iPad, a computer or in VR. Built from map data; go inside the chapel, the dining hall and the dorms.
+date: 2026-12-05
+version: "1.0"
+layout: null
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14284a">
+<meta name="apple-mobile-web-app-title" content="Peddie">
+<link rel="manifest" href="/experiments/peddie/manifest.json">
+<link rel="apple-touch-icon" href="/experiments/peddie/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/experiments/peddie/icon-192.png">
+<title>Peddie</title>
+<script>
+// the offline helper goes in first thing (not on load: a big 3D page takes a while to load on an iPad)
+if ('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/experiments/peddie/sw.js?v={% endraw %}{{ page.version }}{% raw %}', { scope: '/experiments/peddie/', updateViaCache: 'none' }).catch(function(){});
+  // from the home screen, ask iOS to keep the saved copy
+  if ((navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches)) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
+}
+</script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#14284a;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none;
+    font-family:"Avenir Next","Trebuchet MS","Helvetica Neue",Helvetica,Arial,sans-serif;}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;}
+  button{font-family:inherit;cursor:pointer;}
+  #title{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;z-index:20;
+    background:linear-gradient(180deg,rgba(10,20,40,.1) 0%,rgba(10,20,40,.72) 70%);}
+  #title.hidden{display:none;}
+  .card{max-width:620px;width:100%;text-align:center;}
+  h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(54px,12vw,112px);line-height:.95;letter-spacing:.06em;font-weight:900;
+    color:#f4c84a;text-shadow:0 4px 0 #0a1830,0 12px 30px rgba(0,0,0,.6);}
+  h1 span{display:block;color:#fff;font-size:.28em;letter-spacing:.3em;margin-top:10px;text-shadow:0 2px 8px rgba(0,0,0,.7);}
+  .sub{margin:16px 0 22px;font-size:18px;font-weight:600;text-shadow:0 2px 6px rgba(0,0,0,.8);}
+  .tbtn{display:block;width:100%;max-width:360px;margin:12px auto;padding:17px 20px;font-size:23px;font-weight:bold;line-height:1;color:#14284a;
+    background:#f4c84a;border:0;border-radius:16px;box-shadow:0 6px 0 #a8801e;}
+  .tbtn:active{transform:translateY(3px);box-shadow:0 3px 0 #a8801e;}
+  .tbtn:disabled{background:#8a8a90;box-shadow:0 6px 0 #5a5a60;color:#3a3a40;cursor:default;}
+  .tbtn.second{background:#eef0f4;box-shadow:0 6px 0 #9aa0aa;font-size:18px;padding:14px;}
+  #status,#offline{margin-top:8px;font-size:15px;min-height:20px;text-shadow:0 1px 4px #000;}
+  #offline{color:#b8f0a8;}
+  .help{margin-top:12px;font-size:13.5px;line-height:1.6;text-shadow:0 1px 4px #000;}
+  .help b{color:#f4c84a;}
+  .build-version{position:fixed;right:12px;bottom:10px;font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;opacity:.9;pointer-events:none;text-shadow:0 1px 3px #000;}
+  #hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:5;}
+  body.playing #hud{display:block;}
+  .chip{position:absolute;background:rgba(14,26,48,.74);border-radius:14px;padding:9px 14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+  #h-loc{left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));max-width:46vw;}
+  #h-here{font-weight:800;font-size:19px;color:#f4c84a;}
+  #h-tour{font-size:13px;margin-top:3px;opacity:.9;}
+  #b-info{pointer-events:auto;margin-top:8px;display:none;border:0;border-radius:10px;padding:8px 12px;font-weight:800;font-size:15px;background:#f4c84a;color:#14284a;}
+  #h-msg{position:absolute;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));width:min(460px,46vw);display:flex;flex-direction:column;gap:6px;}
+  .msg{background:rgba(14,26,48,.86);border-radius:12px;padding:9px 14px;font-size:16px;font-weight:600;text-align:center;animation:pop .25s ease-out;}
+  .msg.good{background:rgba(40,120,60,.92);} .msg.place{background:rgba(20,40,74,.92);color:#f4c84a;}
+  @keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+  #topbtns{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;align-items:flex-end;}
+  .hbtn{pointer-events:auto;border:0;border-radius:14px;background:rgba(14,26,48,.82);color:#fff;font-weight:800;font-size:17px;padding:11px 15px;min-width:132px;text-align:left;}
+  .hbtn:active,.hbtn.on{background:#f4c84a;color:#14284a;}
+  #stick{position:fixed;width:120px;height:120px;border-radius:60px;border:3px solid rgba(255,240,210,.55);background:rgba(10,20,40,.28);display:none;pointer-events:none;z-index:6;}
+  #stick.on{display:block;}
+  #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:27px;background:rgba(244,200,74,.9);box-shadow:0 3px 8px rgba(0,0,0,.4);}
+  #stick-hint{position:absolute;left:calc(26px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:110px;height:110px;border-radius:55px;border:2px dashed rgba(255,246,220,.45);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;text-shadow:0 1px 3px #000;}
+  @media (hover:hover) and (pointer:fine){ #stick-hint{display:none;} }
+  #panel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:30;background:rgba(0,0,0,.35);padding:14px;}
+  #panel.show{display:flex;}
+  .card-panel{width:min(680px,100%);max-height:min(92vh,980px);display:flex;flex-direction:column;background:#f6f4ee;color:#1a2030;border-radius:20px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);}
+  .phead{display:flex;align-items:center;gap:12px;background:#14284a;color:#fff;padding:13px 16px;}
+  .phead h2{font-family:Georgia,serif;font-size:23px;flex:1;}
+  .phead .x{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:10px;width:44px;height:44px;font-size:18px;}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 0;background:#dfe3ea;}
+  .tabs button{border:0;border-radius:12px 12px 0 0;padding:11px 14px;font-weight:800;font-size:15px;background:#c4cad6;color:#2a3448;}
+  .tabs button.on{background:#f6f4ee;color:#1a2030;}
+  .pbody{overflow-y:auto;padding:6px 16px 18px;-webkit-overflow-scrolling:touch;touch-action:pan-y;}
+  .psec{margin-top:12px;}
+  .psec h3{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#8a6a1a;margin-bottom:6px;}
+  .psec p{font-size:16.5px;line-height:1.5;}
+  .psec ul{padding-left:20px;font-size:15.5px;line-height:1.6;}
+  .psec canvas.map{position:static;display:block;width:100%;height:auto;border-radius:12px;touch-action:manipulation;}
+  .row{display:flex;align-items:center;gap:12px;padding:9px 12px;margin:6px 0;background:#e6e8ee;border-radius:14px;}
+  .rl{flex:1;}
+  .row b{display:block;font-size:16px;} .row small{display:block;font-size:13px;color:#4a5060;margin-top:2px;}
+  .row button,.btns button{border:0;border-radius:12px;padding:11px 16px;font-weight:800;font-size:15px;background:#14284a;color:#fff;white-space:nowrap;}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;}
+  .btns button.primary{background:#2a7a3a;}
+  /* loading screen: drawn first, until the town is built (see "Loading screen" in CLAUDE.md) */
+  #loading{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#14284a;color:#fff;transition:opacity .4s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  .ld-box{width:min(420px,100%);text-align:center;}
+  .ld-name{font-family:Georgia,serif;font-weight:bold;font-size:clamp(34px,8vw,56px);letter-spacing:.06em;color:#f4c84a;margin-bottom:24px;}
+  .ld-spin{width:56px;height:56px;margin:0 auto 22px;border-radius:50%;border:7px solid rgba(255,255,255,.18);border-top-color:#f4c84a;animation:ldspin .9s linear infinite;}
+  @keyframes ldspin{to{transform:rotate(360deg)}}
+  .ld-bar{height:14px;border-radius:7px;background:rgba(255,255,255,.16);overflow:hidden;}
+  #ld-fill{display:block;height:100%;width:3%;background:#f4c84a;border-radius:7px;transition:width .3s;}
+  #ld-text{margin-top:12px;font-size:17px;min-height:22px;}
+  #ld-note{margin-top:6px;font-size:14px;min-height:18px;opacity:.8;}
+  #ld-retry{display:none;margin:14px auto 0;padding:12px 24px;border:0;border-radius:12px;font-family:inherit;font-weight:bold;font-size:18px;background:#f4c84a;color:#14284a;}
+  .ld-ver{margin-top:20px;font:600 11px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;opacity:.6;}
+</style>
+<!-- every script address carries the version, so a new page never runs old code from a cache -->
+<script type="importmap">
+{ "imports": {
+    "three": "/experiments/peddie/lib/three.module.min.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/lib/three.core.min.js": "/experiments/peddie/lib/three.core.min.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/build.js": "/experiments/peddie/js/build.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/campus-data.js": "/experiments/peddie/js/campus-data.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/interiors.js": "/experiments/peddie/js/interiors.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/map.js": "/experiments/peddie/js/map.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/places.js": "/experiments/peddie/js/places.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/sky.js": "/experiments/peddie/js/sky.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/textures.js": "/experiments/peddie/js/textures.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/ui.js": "/experiments/peddie/js/ui.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/util.js": "/experiments/peddie/js/util.js?v={% endraw %}{{ page.version }}{% raw %}",
+    "/experiments/peddie/js/world.js": "/experiments/peddie/js/world.js?v={% endraw %}{{ page.version }}{% raw %}"
+} }
+</script>
+</head>
+<body data-version="{% endraw %}{{ page.version }}{% raw %}">
+<div id="loading" role="status" aria-live="polite">
+  <div class="ld-box">
+    <div class="ld-name">PEDDIE</div>
+    <div class="ld-spin"></div>
+    <div class="ld-bar"><i id="ld-fill"></i></div>
+    <div id="ld-text">Loading…</div>
+    <div id="ld-note"></div>
+    <button id="ld-retry" type="button">Try again</button>
+    <div class="ld-ver">v{% endraw %}{{ page.version }}{% raw %}</div>
+  </div>
+</div>
+<script>
+(function(){
+  var L = document.getElementById('loading'), fill = document.getElementById('ld-fill'), txt = document.getElementById('ld-text'),
+      note = document.getElementById('ld-note'), retry = document.getElementById('ld-retry');
+  var MAIN = '/experiments/peddie/js/main.js', BUILD = 'Building the campus…';
+  var want = {}, total = 0, have = 0, got = {}, shown = 3, building = false, done = false, failed = false, t0 = Date.now();
+  function add(u){ var p = u.split('?')[0]; if (!want[p]){ want[p] = /\/lib\//.test(p) ? 10 : 1; total += want[p]; } }
+  try { var m = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports; for (var k in m) add(m[k]); } catch (e) {}
+  add(MAIN);
+  function show(p, t){ if (p > shown) shown = p; fill.style.width = shown + '%'; if (txt.textContent !== t) txt.textContent = t; }
+  function tick(){
+    if (done || failed) return;
+    try { performance.getEntriesByType('resource').forEach(function(e){ var p; try { p = new URL(e.name).pathname; } catch (x) { return; } if (want[p] && !got[p]){ got[p] = 1; have += want[p]; } }); } catch (e) {}
+    var f = total ? have / total : 0;
+    if (building || f >= 1) show(Math.min(97, shown + (97 - shown) * 0.03), BUILD);
+    else { show(3 + 82 * f, ''); txt.textContent = 'Loading… ' + Math.round(shown) + '%'; }
+    if (Date.now() - t0 > 20000 && !note.textContent){ note.textContent = 'Still going: a slow connection can take a minute.'; retry.style.display = 'inline-block'; }
+  }
+  var iv = setInterval(tick, 150); tick();
+  retry.onclick = function(){ location.reload(); };
+  window.__loading = function(){
+    building = true; tick();
+    return new Promise(function(r){ setTimeout(r, 120); requestAnimationFrame(function(){ setTimeout(r, 0); }); });
+  };
+  window.__loaded = function(){
+    if (done) return; done = true; clearInterval(iv);
+    show(100, 'Ready!'); note.textContent = ''; retry.style.display = 'none';
+    var hide = function(){ L.classList.add('done'); setTimeout(function(){ L.style.display = 'none'; }, 450); };
+    requestAnimationFrame(function(){ requestAnimationFrame(hide); }); setTimeout(hide, 600);
+  };
+  window.__loadFailed = function(why){
+    if (done || failed) return; failed = true; clearInterval(iv);
+    txt.textContent = 'Something went wrong while loading.'; note.textContent = why ? String(why).slice(0, 160) : '';
+    retry.style.display = 'inline-block';
+  };
+  addEventListener('error', function(e){ if (!done && e && e.message) window.__loadFailed(e.message); });
+})();
+</script>
+<div id="title">
+  <div class="card">
+    <h1>PEDDIE<span>HIGHTSTOWN · NEW JERSEY</span></h1>
+    <p class="sub">Walk around the campus and South Main Street.</p>
+    <button id="b-play" class="tbtn">Play</button>
+    <button id="b-vr" class="tbtn" disabled>Play in VR</button>
+    <button id="b-new" class="tbtn second">New walk (start at the front)</button>
+    <p id="status"></p>
+    <p id="offline"></p>
+    <div class="help">
+      <b>iPad:</b> left thumb walks · drag to look · tap a building to read about it · 🏃 to run<br>
+      <b>Computer:</b> WASD to walk (Shift runs) · drag to look · click a building · P places · M map<br>
+      <b>VR:</b> left stick walks (click it to run) · right stick turns · point and pull the trigger · X places · Y map · B closes
+    </div>
+  </div>
+  <div class="build-version">v{% endraw %}{{ page.version }}{% raw %}</div>
+</div>
+<div id="hud">
+  <div id="h-loc" class="chip"><div id="h-here">Hightstown, NJ</div><div id="h-tour"></div><button id="b-info">ℹ️ About this place</button></div>
+  <div id="h-msg"></div>
+  <div id="topbtns">
+    <button id="b-places" class="hbtn">📍 Places</button>
+    <button id="b-map" class="hbtn">🗺 Map</button>
+    <button id="b-run" class="hbtn">🚶 Walking</button>
+    <button id="b-menu" class="hbtn">☰ Menu</button>
+  </div>
+  <div id="stick-hint">walk<br>here</div>
+</div>
+<div id="stick"><div id="knob"></div></div>
+<div id="panel"></div>
+<script type="module" src="/experiments/peddie/js/main.js?v={% endraw %}{{ page.version }}{% raw %}" onerror="window.__loadFailed && window.__loadFailed('A file did not arrive. Check the connection and try again.')"></script>
+</body>
+</html>
+{% endraw %}
