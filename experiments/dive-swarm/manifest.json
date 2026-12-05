@@ -1,0 +1,16 @@
+{
+  "name": "Dive Swarm",
+  "short_name": "Dive Swarm",
+  "description": "An arcade space shooter: a swarm of alien bugs sways in formation and peels off to dive at you.",
+  "start_url": "/experiments/dive-swarm/",
+  "scope": "/experiments/dive-swarm/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "/experiments/dive-swarm/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/experiments/dive-swarm/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/experiments/dive-swarm/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
