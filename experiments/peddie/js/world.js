@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { BUILDINGS, ROADS, AREAS, BOUNDS } from './campus-data.js';
 import { INFO, EXTRA, NOT_IN_1982 } from './places.js';
 import { Builder, toPts, areaXZ, inPoly, centroid, distToPoly, obb, roofRect, inset, outward, triangulate } from './build.js';
-import { mat, tex } from './textures.js';
+import { mat, tex, QA } from './textures.js';
 import { rng, textCanvas } from './util.js';
 import { buildInterior, chapelEnd, CHAPEL_PITCH } from './interiors.js';
 
@@ -205,11 +205,17 @@ function building(B, b, signs, root, R, inOther){
 
   // which side faces the street or a path: the door goes there
   const door = doorEdge(P);
+  const doorN = door ? outward(P, P[door.k], P[(door.k + 1) % P.length]) : null;
+  // 337 South Main Street is drawn from the user's photo, and the other houses along South Main (many of
+  // them Victorian, the user says) as variations on it
+  const vic = !door ? null : info.special === 'queenanne' ? { colour: info.colour || 'lavender', HW: 5.5, D: 12, bay: true, tip: true }
+    : kind === 'house' && !info.special && A > 60 && nearSouthMain(o.cx, o.cz) ? victorianVariant(b.i, P, doorN, info) : null;
+  const qa = vic ? victorian(B, P, doorN, roofMat, vic) : null;
   let interior = null;
   if (enter){
     interior = buildInterior(B, b, info, { P, o, h, storey, wallMat, bay, door, blocked: (x, z) => inOther(b, x, z) });
     if (!interior) fillPoly(P, BLOCK | NOTREE);
-  } else {
+  } else if (!qa){
     let u = 0;
     for (let k = 0; k < P.length; k++){
       const a = P[k], c = P[(k + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -222,13 +228,15 @@ function building(B, b, signs, root, R, inOther){
   // the roof
   const plain = style.startsWith('brick') ? mat('brick_plain') : wallMat;
   let top = h;
-  if (info.special === 'octagon') pyramidRoof(B, P, h, roofMat, 2.2, true);
+  if (qa) top = qa.top;
+  else if (info.special === 'octagon') pyramidRoof(B, P, h, roofMat, 2.2, true);
   else if (roof === 'gable' || roof === 'hip') top = h + roofRect(B, roofMat, gableMat(style), o, h, roof, info.kind === 'chapel' ? CHAPEL_PITCH : kind === 'house' ? 0.8 : 0.55);
   else if (roof === 'mansard') top = kind === 'house' || kind === 'shed' ? mansard(B, P, h, roofMat, 1.6, 2.2) : mansard(B, P, h, roofMat, 2.6, 3.6);
   else flatRoof(B, P, h, plain, kind === 'house');
 
   // the door, a step, maybe a porch
-  if (door && !enter){
+  if (qa){ door.x = qa.door.x; door.z = qa.door.z; door.yaw = qa.door.yaw; }
+  else if (door && !enter){
     const [a, c] = [P[door.k], P[(door.k + 1) % P.length]], n = outward(P, a, c);
     const t = 0.5, x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t;
     const yaw = Math.atan2(n[0], n[1]);
@@ -238,7 +246,7 @@ function building(B, b, signs, root, R, inOther){
     door.x = x + n[0] * 3; door.z = z + n[1] * 3; door.yaw = yaw;
   } else if (door && interior){ door.x = interior.door.x; door.z = interior.door.z; door.yaw = interior.door.yaw; }
 
-  if (info.drive && door) driveway(B, P, door, wallMat, kind === 'house' ? gableMat(style) : wallMat, roofMat);
+  if (info.drive && door) driveway(B, qa ? qa.main : P, doorN, qa ? mat('qa_garage_' + (info.colour || 'lavender'), { tex: 'qa_scale_plain_' + (info.colour || 'lavender') }) : kind === 'house' ? gableMat(style) : wallMat, roofMat);
 
   // landmarks
   if (info.special === 'chapel') steeple(B, P, o, h);
@@ -252,7 +260,8 @@ function building(B, b, signs, root, R, inOther){
   if (b.n){
     const title = info.title || b.n;
     const d = door || { x: o.cx, z: o.cz, yaw: 0 };
-    if (door){
+    if (qa){ signs.add(title, '', qa.sign[0], qa.sign[1], qa.sign[2]); markDisc(qa.sign[0], qa.sign[1], 0.3, BLOCK); }
+    else if (door){
       const [a, c] = [P[door.k], P[(door.k + 1) % P.length]], n = outward(P, a, c);
       const sx = (a[0] + c[0]) / 2 + n[0] * (enter ? 4.2 : 3.2) + (c[0] - a[0]) / door.L * 2.6, sz = (a[1] + c[1]) / 2 + n[1] * (enter ? 4.2 : 3.2) + (c[1] - a[1]) / door.L * 2.6;
       signs.add(title, info.since ? 'Built ' + info.since : kind === 'dorm' ? 'Dormitory' : '', sx, sz, Math.atan2(n[0], n[1]));
@@ -603,8 +612,7 @@ class Signs {
 // ---------- trees ----------
 // a driveway up the right side of a house (as you face it from the street) to a detached garage at the
 // back, with a parking bay off its left side halfway up, along the back of the house
-function driveway(B, P, door, wallMat, plain, roofMat){
-  const a = P[door.k], c = P[(door.k + 1) % P.length], n = outward(P, a, c);          // n: toward the street
+function driveway(B, P, n, plain, roofMat){                                            // n: toward the street
   const r = [n[1], -n[0]];                                                              // your right, facing the house
   const pr = (q) => [q[0] * n[0] + q[1] * n[1], q[0] * r[0] + q[1] * r[1]];
   let fFront = -1e9, fBack = 1e9, rMax = -1e9, rMin = 1e9;
@@ -631,7 +639,131 @@ function driveway(B, P, door, wallMat, plain, roofMat){
   const [ax, az] = W(g0 + 0.03, rc - 1.3), [bx, bz] = W(g0 + 0.03, rc + 1.3);
   B.quad(mat('garage_door'), [ax, 0, az], [bx, 0, bz], [bx, 2.2, bz], [ax, 2.2, az], [0, 0], [1, 0], [1, 1], [0, 1], [n[0], 0, n[1]]);
   fillPoly(G, BLOCK | NOTREE);
-  void wallMat;
+}
+
+// South Main Street, for "is this house on it?"
+let southMainPts = null;
+function nearSouthMain(x, z){
+  if (!southMainPts){ southMainPts = []; for (const r of ROADS) if (r.n === 'South Main Street') southMainPts.push(toPts(r.p)); }
+  for (const L of southMainPts) for (let i = 0; i + 1 < L.length; i++){
+    const a = L[i], b = L[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
+    if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < 38) return true;
+  }
+  return false;
+}
+// a Victorian house sized to its outline: its colour, which side the round bay is on, or none
+const VIC_COLOURS = ['white', 'cream', 'sage', 'grey', 'yellow', 'blue', 'buff', 'white', 'rose', 'cream'];
+function victorianVariant(i, P, n, info){
+  const r = [n[1], -n[0]];
+  let fMin = 1e9, fMax = -1e9, rMin = 1e9, rMax = -1e9;
+  for (const q of P){ const f = q[0] * n[0] + q[1] * n[1], rr = q[0] * r[0] + q[1] * r[1]; fMin = Math.min(fMin, f); fMax = Math.max(fMax, f); rMin = Math.min(rMin, rr); rMax = Math.max(rMax, rr); }
+  const HW = Math.max(3.6, Math.min(5.6, (rMax - rMin) / 2)), D = Math.max(7.5, Math.min(12, fMax - fMin));
+  const named = info.style && info.style.startsWith('clapboard_') ? info.style.slice(10) : null;
+  const alias = { green: 'sage', red: 'rose', brown: 'buff' }, c = named && (QA[named] ? named : alias[named]);
+  return { colour: c || VIC_COLOURS[(i * 7) % VIC_COLOURS.length], HW, D, bay: i % 3 !== 0 && HW > 4, mirror: i % 2 === 1 };
+}
+
+// 337 South Main Street, from the user's photo (taken from the street): a Queen Anne house. Two storeys
+// of clapboard on a red brick foundation under a hip roof; a big front gable on the left with three attic
+// windows and red shingles at the peak; a round two-storey bay on the right in fish-scale shingles under a
+// small gable of its own; a raised porch across the rest of the front with turned posts, a white railing
+// and a little gable over the steps at its left end; a concrete walk from the steps to the street.
+// Built in the house's own frame: f toward the street from the main front wall, r to your right as you
+// face the house. Returns the main block's outline (for the driveway), the door and a spot for the sign.
+function victorian(B, P, n, roofMat, V){
+  const colour = V.colour, r = V.mirror ? [-n[1], n[0]] : [n[1], -n[0]], yaw = Math.atan2(n[0], n[1]);
+  let fFront = -1e9, rMin = 1e9, rMax = -1e9;
+  for (const q of P){ const f = q[0] * n[0] + q[1] * n[1], rr = q[0] * r[0] + q[1] * r[1]; fFront = Math.max(fFront, f); rMin = Math.min(rMin, rr); rMax = Math.max(rMax, rr); }
+  const R0 = (rMin + rMax) / 2;
+  // set back far enough that the porch steps stop short of the sidewalk
+  let dStreet = 30;
+  for (let d = 0; d < 30; d += 0.5){ const x = n[0] * (fFront + d) + r[0] * R0, z = n[1] * (fFront + d) + r[1] * R0; if (cellAt(x, z) & PAVED){ dStreet = d; break; } }
+  const F0 = Math.min(fFront - 1.2, fFront + dStreet - 0.6 - 4.4);
+  const W = (f, rr) => [n[0] * (F0 + f) + r[0] * (R0 + rr), n[1] * (F0 + f) + r[1] * (R0 + rr)];
+  const P3 = (f, y, rr) => { const [x, z] = W(f, rr); return [x, y, z]; };
+  const box = (m, f, y, rr, sr, sy, sf) => { const [x, z] = W(f, rr); B.box(m, x, y, z, sr, sy, sf, yaw, 1); };
+  // a wall from (f0, r0) to (f1, r1) with the texture's v starting at its own bottom
+  const wallT = (m, f0, r0, f1, r1, y0, y1, bay, storey, out) => {
+    const a = W(f0, r0), b = W(f1, r1), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    B.quad(m, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [0, 0], [L / bay, 0], [L / bay, (y1 - y0) / storey], [0, (y1 - y0) / storey], out);
+  };
+  // an outward direction (x, y, z) for the builder to face a surface along
+  const outF = (sf, sr) => [n[0] * sf + r[0] * sr, 0, n[1] * sf + r[1] * sr];
+  const siding = mat('qa_siding_' + colour), scale = mat('qa_scale_' + colour), found = mat('qa_found', { tex: 'brick_plain', color: 0xc86a5a });
+  const white = mat('white_trim', { color: 0xf4f2ec, roughness: 0.6 });
+  const Y0 = 0.9, Y1 = 6.9, HW = V.HW, D = V.D;
+  // the main block
+  const main = [[0, -HW], [0, HW], [-D, HW], [-D, -HW]];
+  for (let k = 0; k < 4; k++){
+    const [f0, r0] = main[k], [f1, r1] = main[(k + 1) % 4], out = k === 0 ? outF(1, 0) : k === 1 ? outF(0, 1) : k === 2 ? outF(-1, 0) : outF(0, -1);
+    wallT(siding, f0, r0, f1, r1, Y0, Y1, 2.75, 3.0, out);
+    wallT(found, f0, r0, f1, r1, 0, Y0, 2.0, 1.0, out);
+  }
+  for (const [f, rr] of main) box(white, f, (Y0 + Y1) / 2, rr, 0.18, Y1 - Y0, 0.18);       // corner boards
+  const mainW = main.map(([f, rr]) => W(f, rr));
+  fillPoly(mainW, BLOCK | NOTREE);
+  const [cx, cz] = W(-D / 2, 0);
+  roofRect(B, roofMat, siding, { cx, cz, ux: n[0], uz: n[1], vx: r[0], vz: r[1], L: D / 2, W: HW }, Y1, 'hip', 0.8, 0.45);
+  // the round bay on the right: seven facets of a flattened half-circle, fish scales, a window in each
+  const bc = HW * 0.6, br = HW * 0.4, bayPts = [];
+  if (V.bay) for (let i = 0; i <= 6; i++){ const a = i / 6 * Math.PI; bayPts.push([Math.sin(a) * 1.65, bc + br * Math.cos(a)]); }
+  if (V.bay) for (let i = 0; i < 6; i++){
+    const [f0, r0] = bayPts[i], [f1, r1] = bayPts[i + 1], mf = (f0 + f1) / 2, mr = (r0 + r1) / 2 - bc, l = Math.hypot(mf, mr) || 1;
+    // walk the outline the other way round so each facet faces out
+    wallT(scale, f1, r1, f0, r0, Y0, Y1, Math.hypot(f1 - f0, r1 - r0), 3.0, outF(mf / l, mr / l));
+    wallT(found, f1, r1, f0, r0, 0, Y0, 2.0, 1.0, outF(mf / l, mr / l));
+  }
+  if (V.bay){ B.flat(white, bayPts.map(([f, rr]) => W(f, rr)), Y1 - 0.02, 1, true); fillPoly(bayPts.map(([f, rr]) => W(f, rr)), BLOCK | NOTREE); }
+  // its gable, overhanging the bay on brackets, with one attic window
+  const gableSmall = mat('qa_gable_small_' + colour), gableBig = V.tip ? mat('qa_gable_337') : mat('qa_gable_' + colour);
+  const sg = { c: bc, w: br * 1.09, pitch: 0.95, front: 1.8 };
+  if (V.bay){ const [x, z] = W(sg.front - 2.1, sg.c); roofRect(B, roofMat, mat('qa_scale_plain_' + colour), { cx: x, cz: z, ux: n[0], uz: n[1], vx: r[0], vz: r[1], L: 2.1, W: sg.w }, Y1, 'gable', sg.pitch, 0.3); }
+  if (V.bay){
+    B.tri(gableSmall, P3(sg.front + 0.02, Y1, sg.c - sg.w), P3(sg.front + 0.02, Y1, sg.c + sg.w), P3(sg.front + 0.02, Y1 + sg.w * sg.pitch, sg.c), [0, 0], [1, 0], [0.5, 1], outF(1, 0));
+    box(white, sg.front / 2, Y1 - 0.06, sg.c, sg.w * 2 + 0.1, 0.12, sg.front + 0.1);
+    for (const s of [-1, 1]) box(white, sg.front - 0.25, Y1 - 0.45, sg.c + s * (sg.w - 0.15), 0.12, 0.7, 0.5);
+  }
+  // the big front gable on the left
+  const bg = { c: -HW * 0.42, w: HW * 0.56, pitch: 1.12, front: 0.25 };
+  { const [x, z] = W(bg.front - 2.3, bg.c); roofRect(B, roofMat, siding, { cx: x, cz: z, ux: n[0], uz: n[1], vx: r[0], vz: r[1], L: 2.3, W: bg.w }, Y1, 'gable', bg.pitch, 0.35); }
+  B.tri(gableBig, P3(bg.front + 0.02, Y1, bg.c - bg.w), P3(bg.front + 0.02, Y1, bg.c + bg.w), P3(bg.front + 0.02, Y1 + bg.w * bg.pitch, bg.c), [0, 0], [1, 0], [0.5, 1], outF(1, 0));
+  box(white, bg.front / 2, Y1 - 0.08, bg.c, bg.w * 2 + 0.2, 0.16, bg.front + 0.3);
+  // the porch: raised on a red base, across the front from the left corner to the bay
+  const p0 = -HW - 0.4, p1 = V.bay ? bc - br + 0.05 : HW + 0.4, pd = 2.6, deck = 1.0, pc = (p0 + p1) / 2, pw = p1 - p0;
+  box(found, pd / 2, deck / 2 - 0.03, pc, pw, deck - 0.06, pd);
+  box(mat('porch_floor', { color: 0x8a8a84 }), pd / 2, deck - 0.02, pc, pw + 0.1, 0.06, pd + 0.1);
+  const porchW = [W(0, p0), W(0, p1), W(pd + 0.05, p1), W(pd + 0.05, p0)];
+  fillPoly(porchW, BLOCK | NOTREE);
+  const ph = 3.6, stepsR = p0 + 1.1;
+  for (const rr of [p0 + 0.15, stepsR + 0.95, (stepsR + 0.95 + p1 - 0.15) / 2, p1 - 0.15]){
+    const [x, z] = W(pd - 0.15, rr);
+    B.cyl(white, x, deck, z, 0.09, 0.09, ph - deck, 8);
+    box(white, pd - 0.15, ph - 0.25, rr, 0.5, 0.3, 0.12);                                   // bracket
+  }
+  box(white, pd - 0.15, ph - 0.08, pc, pw + 0.1, 0.22, 0.22);                               // beam and frieze
+  box(white, pd - 0.15, ph - 0.36, pc, pw - 0.2, 0.06, 0.08);
+  { const [x, z] = W(pd / 2, pc); roofRect(B, roofMat, white, { cx: x, cz: z, ux: r[0], uz: r[1], vx: n[0], vz: n[1], L: pw / 2, W: pd / 2 + 0.05 }, ph, 'hip', 0.35, 0.3); }
+  // a little gable over the steps
+  { const [x, z] = W(pd - 0.6, stepsR); roofRect(B, roofMat, white, { cx: x, cz: z, ux: n[0], uz: n[1], vx: r[0], vz: r[1], L: 0.85, W: 1.25 }, ph + 0.05, 'gable', 0.55, 0.2); }
+  // the railing along the front, right of the steps
+  const rail = mat('balusters', { color: 0xffffff, transparent: false, alphaTest: 0.5, side: THREE.DoubleSide });
+  { const a0 = stepsR + 0.95, a1 = p1 - 0.15; wallT(rail, pd - 0.15, a0, pd - 0.15, a1, deck, deck + 0.85, 0.9, 0.85, outF(1, 0)); }
+  // the steps, coming down toward the street
+  const step = mat('qa_steps', { color: 0xf0eee8 });
+  for (let i = 0; i < 6; i++){ const top = deck - i * deck / 6; box(step, pd + 0.14 + i * 0.28, top / 2, stepsR, 1.7, top, 0.28); }
+  fillPoly([W(pd, stepsR - 0.9), W(pd, stepsR + 0.9), W(pd + 1.8, stepsR + 0.9), W(pd + 1.8, stepsR - 0.9)], BLOCK | NOTREE);
+  // the front door, under the porch at the left
+  { const a = W(0.03, -HW + 0.4), b = W(0.03, -HW + 1.5);
+    B.quad(mat('door'), [a[0], deck, a[1]], [b[0], deck, b[1]], [b[0], deck + 2.3, b[1]], [a[0], deck + 2.3, a[1]], [0, 0], [1, 0], [1, 1], [0, 1], outF(1, 0)); }
+  // the concrete walk from the steps to the sidewalk
+  let fEnd = pd + 2;
+  for (let f = pd + 2; f < pd + 30; f += 0.5){ const [x, z] = W(f, stepsR); fEnd = f; if (cellAt(x, z) & PAVED) break; }
+  const walk = [W(pd + 1.8, stepsR - 0.6), W(pd + 1.8, stepsR + 0.6), W(fEnd, stepsR + 0.6), W(fEnd, stepsR - 0.6)];
+  B.flat(mat('path'), walk, 0.05, 1 / 4); fillPoly(walk, PAVED | NOTREE);
+  fillPoly(inset(mainW, -3), NOTREE);
+  const [dx, dz] = W(pd + 3.5, stepsR), [sx, sz] = W(pd + 4.5, stepsR - 2.2);
+  return { main: mainW, top: Y1 + HW * 0.8, door: { x: dx, z: dz, yaw }, sign: [sx, sz, yaw] };
 }
 
 // ---- what's on the streets, from the 1982 photos: wooden telephone poles and their wires along the

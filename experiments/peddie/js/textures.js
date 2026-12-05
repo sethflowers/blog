@@ -186,6 +186,48 @@ function siding(col, shutter, plain = false){
 // the same siding without windows (gable ends)
 for (const [k, col] of Object.entries({ white: 0xf2efe6, cream: 0xece0bc, yellow: 0xe8cf86, grey: 0xb8bcc0, blue: 0x9ab0c4, green: 0xa8b894, red: 0x9a3a30, brown: 0x5a4232 })) MAKERS['siding_' + k] = () => siding(col, 0, true);
 
+// 337 South Main Street, the Queen Anne house (from the user's photo): clapboard with tall white-trimmed
+// 1-over-1 windows, fish-scale shingles on the round bay and the gables, the red shingles at the very top
+// of the big gable. One body colour per year: pale yellow in 1982, lavender today.
+function qaWindow(g, x, y, w, h){
+  g.fillStyle = '#fbfaf6'; g.fillRect(x - 7, y - 10, w + 14, h + 18);
+  g.fillStyle = '#2e3a44'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#fbfaf6'; g.fillRect(x, y + h / 2 - 3, w, 6);
+  g.fillStyle = 'rgba(160,190,210,0.35)'; g.fillRect(x + 4, y + 4, w * 0.4, h / 2 - 10);
+}
+function fishScale(g, x0, y0, w, h, col, seed){
+  const [R, G, B] = rgb(col), r = rng(seed);
+  g.fillStyle = `rgb(${R * 0.8 | 0},${G * 0.8 | 0},${B * 0.8 | 0})`; g.fillRect(x0, y0, w, h);
+  for (let y = y0 + h; y > y0 - 12; y -= 12) for (let x = x0 + ((y / 12) % 2 ? 0 : -8); x < x0 + w; x += 16){
+    const k = 0.94 + r() * 0.1; g.fillStyle = `rgb(${Math.min(255, R * k) | 0},${Math.min(255, G * k) | 0},${Math.min(255, B * k) | 0})`;
+    g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x, y - 6); g.arc(x + 8, y - 6, 8, Math.PI, 0, true); g.lineTo(x + 16, y - 14); g.closePath(); g.fill();
+  }
+}
+// and the colours of the other Victorian houses on South Main Street
+export const QA = { yellow: 0xefe0a0, lavender: 0xbab4d8, white: 0xf2efe6, cream: 0xece0bc, sage: 0xb4c0a0, grey: 0xb8bcc4, blue: 0xa8b8cc, buff: 0xd8c49a, rose: 0xd8b0a8 };
+for (const [k, col] of Object.entries(QA)){
+  // clapboard, one window per bay (a bay is 2.75 m, a storey 3 m)
+  MAKERS['qa_siding_' + k] = () => { const [c, g] = canvas(256); const [R, G, B] = rgb(col);
+    for (let y = 0; y < 256; y += 10){ g.fillStyle = `rgb(${R},${G},${B})`; g.fillRect(0, y, 256, 10); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, y + 8, 256, 2); }
+    qaWindow(g, 100, 40, 56, 150); return c; };
+  // fish-scale shingles with a window (the round bay: one window per facet)
+  MAKERS['qa_scale_' + k] = () => { const [c, g] = canvas(256); fishScale(g, 0, 0, 256, 256, col, 81); qaWindow(g, 84, 40, 88, 150); return c; };
+  MAKERS['qa_scale_plain_' + k] = () => { const [c, g] = canvas(256); fishScale(g, 0, 0, 256, 256, col, 82); return c; };
+  // a front gable: fish scales and a pair of attic windows; a small gable with one
+  MAKERS['qa_gable_' + k] = () => { const [c, g] = canvas(256); fishScale(g, 0, 0, 256, 256, col, 86); for (const x of [96, 136]) qaWindow(g, x, 140, 26, 60); g.fillStyle = '#fbfaf6'; g.fillRect(80, 210, 96, 6); return c; };
+  MAKERS['qa_gable_small_' + k] = () => { const [c, g] = canvas(256); fishScale(g, 0, 0, 256, 256, col, 87); qaWindow(g, 108, 150, 40, 70); return c; };
+}
+// the big front gable: pale yellow fish scales, three attic windows, red shingles at the peak.
+// The triangle's UVs run 0..1 across its base and up to the peak.
+MAKERS.qa_gable_337 = () => { const [c, g] = canvas(512); fishScale(g, 0, 0, 512, 512, QA.yellow, 83);
+  g.save(); g.beginPath(); g.moveTo(256, 0); g.lineTo(200, 100); g.lineTo(312, 100); g.closePath(); g.clip(); fishScale(g, 0, 0, 512, 120, 0xa8344a, 84); g.restore();
+  for (const x of [178, 236, 294]) qaWindow(g, x, 250, 40, 90);
+  g.fillStyle = '#fbfaf6'; g.fillRect(160, 352, 192, 10); return c; };
+// a white porch railing: top and bottom rails and turned balusters, on transparent
+MAKERS.balusters = () => { const [c, g] = canvas(128); g.clearRect(0, 0, 128, 128); g.fillStyle = '#fbfaf6';
+  g.fillRect(0, 0, 128, 14); g.fillRect(0, 112, 128, 16);
+  for (let x = 6; x < 128; x += 16){ g.fillRect(x, 14, 6, 98); g.beginPath(); g.arc(x + 3, 46, 6, 0, Math.PI * 2); g.arc(x + 3, 84, 6, 0, Math.PI * 2); g.fill(); } return c; };
+
 export function tex(name){
   if (cache.has(name)) return cache.get(name);
   const c = MAKERS[name]();

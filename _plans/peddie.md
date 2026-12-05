@@ -152,6 +152,42 @@ How `driveway()` in `world.js` builds it:
   sidewalk (6 cm).
 - 1982 only. The test checks the drive, the bay and the garage.
 
+## Version 1.4: 337 from the user's photo, and Victorian houses on South Main
+
+The user sent a photo of 337 taken from the street: a Queen Anne house, lavender today. In the 1980s it
+was pale yellow all over, with the red shingles at the very top. It also has a house close on its right
+today, which is one of the two that weren't there in the 1980s. That makes 337 the next house north,
+Stults House on the map, as guessed.
+
+`victorian()` in `world.js` builds the house in its own frame (f toward the street, r to the right):
+
+- two storeys of clapboard on a red brick foundation, a hip roof and white corner boards;
+- a big front gable on the left: three attic windows and red shingles at the peak for 337 (`qa_gable_337`),
+  two attic windows for the others;
+- a round two-storey bay on the right in fish-scale shingles, with a window in each facet and a small
+  gable overhanging it on brackets;
+- a raised porch from the left corner to the bay: red base, turned posts, brackets, a frieze, a low hip
+  roof, a little gable over the steps, and a white railing (an alpha-tested texture);
+- six steps on the left and a concrete walk to the sidewalk.
+
+The textures are made per colour (`QA` in `textures.js`): pale yellow for 337 in 1982 and lavender
+today, plus white, cream, sage, grey, blue, buff and rose for the other houses.
+
+The user says many houses on the street were Victorian, so every other house within 38 m of South
+Main Street is now a variation of the same house:
+
+- sized to its outline: half-width 3.6–5.6 m, depth 7.5–12 m;
+- coloured from its style or the palette;
+- a round bay on two houses in three (when wide enough), and mirrored on every other house;
+- set back so its steps stop short of the sidewalk.
+
+The Octagon House and the Samuel Sloan House keep their own models.
+
+What broke: the house's outward directions were passed to the builder as 2 numbers (x, z) instead of
+3, so it never turned a wall to face out. The unmirrored house happened to be wound the right way;
+on the mirrored ones the walls faced inward and vanished, leaving the inside of the roof showing.
+Now 176 draw calls and 286k triangles.
+
 ## The 1980s: still to do
 
 The game can be set in the 1980s by rolling the campus back. What we know so far:

@@ -54,11 +54,13 @@ export const INFO = {
   'Kalomathia House': { kind: 'house', title: 'Kalomathia', style: 'clapboard_cream', roof: 'gable', lv: 2, blurb: 'Faculty house: once the Ward farmhouse.', since: null },
   'Swetland House': { kind: 'house', title: 'Swetland House', style: 'clapboard_cream', roof: 'gable', lv: 2, porch: true, blurb: 'Faculty house: a cream Victorian with a porch.', since: null },
   'Deats House': { kind: 'house', title: 'Deats House', style: 'clapboard_yellow', roof: 'gable', lv: 2, porch: true, blurb: 'Faculty house on South Main Street.', since: null },
-  'Stults House': { kind: 'house', title: 'Stults House', style: 'clapboard_white', roof: 'gable', lv: 2, porch: true, blurb: 'Faculty house on South Main Street.', since: null,
-    // probably number 337 (the user wasn't sure). As remembered from the 1980s: a driveway on the right
+  'Stults House': { kind: 'house', title: 'Stults House (337 South Main Street)', style: 'clapboard_white', roof: 'gable', lv: 2, special: 'queenanne', colour: 'lavender',
+    blurb: '337 South Main Street, a Queen Anne house: a big front gable, a round bay in fish-scale shingles, a porch with turned posts and a white railing. Lavender today.', since: null,
+    // number 337 (the user's photo shows a house on its right today, one of the two that weren't there in
+    // the 1980s, so this is the next one north). Drawn from that photo. As remembered from the 1980s: a driveway on the right
     // side going back to a detached garage behind the house, with a parking bay off its left side,
     // halfway up, along the back of the house
-    y1982: { drive: true, title: 'Stults House (337 South Main?)', blurb: 'Faculty house on South Main Street, probably number 337. A driveway runs up the right side to a garage at the back, with a parking bay off it behind the house. In the 1980s there were no houses between here and the corner house at Etra Road.' } },
+    y1982: { drive: true, colour: 'yellow', blurb: '337 South Main Street, a Queen Anne house, pale yellow all over in the 1980s with red shingles at the peak of the big gable. A driveway runs up the right side to a garage at the back, with a parking bay off it behind the house. There were no houses between here and the corner house at Etra Road.' } },
   'Rivenburg House': { kind: 'house', title: 'Rivenburg House', style: 'clapboard_green', roof: 'gable', lv: 2, porch: true, blurb: 'Faculty house at the corner of South Main Street and Etra Road.', since: null },
   // town
   'Old Hights Brewing Company': { kind: 'town', style: 'shopfront', roof: 'flat', lv: 2, blurb: 'Brewery on West Ward Street.' },
