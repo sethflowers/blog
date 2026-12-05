@@ -170,6 +170,10 @@ const MAKERS = {
   ceiling(){ const [c, g] = canvas(128); g.fillStyle = '#ecebe4'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#c8c6be'; g.lineWidth = 2; for (let i = 0; i <= 128; i += 64){ g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } return c; },
   door(){ const [c, g] = canvas(128, 256); g.fillStyle = '#5a3420'; g.fillRect(0, 0, 128, 256); g.fillStyle = '#6e4228';
     g.fillRect(14, 16, 44, 100); g.fillRect(70, 16, 44, 100); g.fillRect(14, 136, 44, 104); g.fillRect(70, 136, 44, 104); g.fillStyle = '#d8b850'; g.fillRect(100, 128, 10, 10); return c; },
+  // a garage door: white, four rows of panels
+  garage_door(){ const [c, g] = canvas(256, 128); g.fillStyle = '#efece4'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#c8c4b8'; g.lineWidth = 3;
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) g.strokeRect(10 + k * 60, 6 + r * 30, 54, 24);
+    g.fillStyle = '#9a968c'; for (let r = 1; r < 4; r++) g.fillRect(0, r * 31.5, 256, 2); return c; },
   door_white(){ const [c, g] = canvas(128, 256); g.fillStyle = '#efece4'; g.fillRect(0, 0, 128, 256); g.strokeStyle = '#c8c4b8'; g.lineWidth = 4;
     g.strokeRect(16, 18, 96, 96); g.strokeRect(16, 136, 96, 104); g.fillStyle = '#b89a40'; g.fillRect(100, 128, 10, 10); return c; },
 };

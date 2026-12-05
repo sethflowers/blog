@@ -130,6 +130,28 @@ The user remembers that in the 1980s there were **no houses between the corner h
 - They're dropped after the placeholder houses are planned, so no placeholder fills the gap.
 - The test checks that the gap is open in 1982 and built up Today.
 
+## Version 1.3: 337's driveway and garage
+
+The user remembers 337 South Main Street (probably Stults House, so it's in Stults House's `y1982`
+as `drive: true`):
+
+- a driveway up the right side as you face the house from the street (the south side, toward the
+  corner house);
+- a detached garage at the back of the property;
+- a parking bay jutting off the driveway's left side halfway up, running parallel to the back of the
+  house.
+
+How `driveway()` in `world.js` builds it:
+
+- It works in the house's own frame: forward is toward the street from the door wall, and right is
+  your right as you face the house.
+- The asphalt runs from the sidewalk to a 6 × 6.6 m clapboard garage 8 m behind the house, with a
+  gable roof and a white panelled door facing the drive.
+- The bay is 5.5 × 2.8 m, just behind the back wall (or halfway up, if that's farther back).
+- Ground layers: the drive is at 4 cm and the bay at 4.5 cm, clear of grass (1.5 cm) and the
+  sidewalk (6 cm).
+- 1982 only. The test checks the drive, the bay and the garage.
+
 ## The 1980s: still to do
 
 The game can be set in the 1980s by rolling the campus back. What we know so far:

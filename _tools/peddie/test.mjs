@@ -188,6 +188,9 @@ check(t1982.includes('Memorial Hall') && t1982.includes('Mills Memorial Gymnasiu
 // no houses between the Etra Road corner house and 337 South Main in the 1980s (the user remembers)
 const gap = () => ev(`[[-225, 109], [-220, 87]].map(([x, z]) => ${G}.cellAt(x, z) & 1)`);
 check((await gap()).every((v) => !v), 'in 1982 no houses stand between the Etra Road corner house and 337 South Main');
+// 337 (probably Stults House): a driveway up the right side, a parking bay off it behind the house, a garage at the back
+const drive = await ev(`[[-215, 72], [-205.5, 69], [-197, 76.5]].map(([x, z]) => ${G}.cellAt(x, z) & 3)`);
+check(drive[0] === 2 && drive[1] === 2 && drive[2] === 1, 'in 1982, 337 has its driveway, parking bay and garage');
 await ev(`localStorage.setItem('peddie-settings', JSON.stringify({ ...${G}.settings, year: 2026 }))`);
 await pg.reload(); await pg.waitForFunction('window.__peddie && window.__peddie.places.length > 30', null, { timeout: 120000 });
 const tNow = await names();

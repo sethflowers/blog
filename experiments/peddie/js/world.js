@@ -238,6 +238,8 @@ function building(B, b, signs, root, R, inOther){
     door.x = x + n[0] * 3; door.z = z + n[1] * 3; door.yaw = yaw;
   } else if (door && interior){ door.x = interior.door.x; door.z = interior.door.z; door.yaw = interior.door.yaw; }
 
+  if (info.drive && door) driveway(B, P, door, wallMat, kind === 'house' ? gableMat(style) : wallMat, roofMat);
+
   // landmarks
   if (info.special === 'chapel') steeple(B, P, o, h);
   if (info.special === 'temple') templeFront(B, P, h);
@@ -599,6 +601,39 @@ class Signs {
 }
 
 // ---------- trees ----------
+// a driveway up the right side of a house (as you face it from the street) to a detached garage at the
+// back, with a parking bay off its left side halfway up, along the back of the house
+function driveway(B, P, door, wallMat, plain, roofMat){
+  const a = P[door.k], c = P[(door.k + 1) % P.length], n = outward(P, a, c);          // n: toward the street
+  const r = [n[1], -n[0]];                                                              // your right, facing the house
+  const pr = (q) => [q[0] * n[0] + q[1] * n[1], q[0] * r[0] + q[1] * r[1]];
+  let fFront = -1e9, fBack = 1e9, rMax = -1e9, rMin = 1e9;
+  for (const q of P){ const [f, rr] = pr(q); fFront = Math.max(fFront, f); fBack = Math.min(fBack, f); rMax = Math.max(rMax, rr); rMin = Math.min(rMin, rr); }
+  const W = (f, rr) => [n[0] * f + r[0] * rr, n[1] * f + r[1] * rr];
+  const rc = rMax + 3.2, hw = 1.5;
+  // from the sidewalk (the first paved cell toward the street) back to the garage
+  let fStreet = fFront + 3;
+  for (let f = fFront + 1; f < fFront + 30; f += 0.5){ const [x, z] = W(f, rc); if (cellAt(x, z) & PAVED){ fStreet = f; break; } fStreet = f; }
+  const gL = 6.6, gW = 6.0, fGarage = fBack - 8;                  // the garage's front wall
+  const asphalt = mat('drive', { tex: 'asphalt', color: 0xd8d4cc });
+  const quad = (f0, f1, r0, r1) => [W(f0, r0), W(f0, r1), W(f1, r1), W(f1, r0)];
+  const drive = quad(fStreet, fGarage - 0.1, rc - hw, rc + hw);
+  B.flat(asphalt, drive, 0.04, 1 / 4); fillPoly(drive, PAVED | NOTREE);
+  // the parking bay: off the left side, halfway up, running along the back of the house
+  const fMid = Math.min((fStreet + fGarage) / 2, fBack - 1.2), bay = quad(fMid, fMid - 2.8, rc - hw - 5.5, rc - hw + 0.05);
+  B.flat(asphalt, bay, 0.045, 1 / 4); fillPoly(bay, PAVED | NOTREE);
+  // the garage: clapboard walls, a gable roof with its end to the drive, a white door
+  const g0 = fGarage, g1 = fGarage - gL, r0 = rc - gW / 2, r1 = rc + gW / 2, h = 2.7;
+  const G = [W(g0, r0), W(g0, r1), W(g1, r1), W(g1, r0)];
+  for (let k = 0; k < 4; k++){ const p0 = G[k], p1 = G[(k + 1) % 4]; B.wall(plain, p0, p1, 0, h, outward(G, p0, p1), 3.6, 2.9); }
+  const [cx, cz] = W((g0 + g1) / 2, rc);
+  roofRect(B, roofMat, plain, { cx, cz, ux: n[0], uz: n[1], vx: r[0], vz: r[1], L: gL / 2, W: gW / 2 }, h, 'gable', 0.6, 0.3);
+  const [ax, az] = W(g0 + 0.03, rc - 1.3), [bx, bz] = W(g0 + 0.03, rc + 1.3);
+  B.quad(mat('garage_door'), [ax, 0, az], [bx, 0, bz], [bx, 2.2, bz], [ax, 2.2, az], [0, 0], [1, 0], [1, 1], [0, 1], [n[0], 0, n[1]]);
+  fillPoly(G, BLOCK | NOTREE);
+  void wallMat;
+}
+
 // ---- what's on the streets, from the 1982 photos: wooden telephone poles and their wires along the
 // streets, big cars in the parking lots, lamp posts on the campus paths, basketball hoops ----
 const CAR_COLOURS = [0x9a1e1e, 0xe8e0c8, 0x5a3a24, 0x1e2a4a, 0xb8bcc0, 0x2a4a2a, 0xc8a050, 0x7a1a2a];
