@@ -16,7 +16,7 @@ var CACHE = 'peddie-' + V;
 var BASE = '/experiments/peddie/';
 var READY = BASE + '__offline-ready__';
 var VERSIONED = ['lib/three.core.min.js', 'lib/three.module.min.js',
-  'js/build.js', 'js/campus-data.js', 'js/interiors.js', 'js/main.js', 'js/map.js', 'js/places.js', 'js/sky.js',
+  'js/build.js', 'js/campus-data.js', 'js/terrain-data.js', 'js/terrain.js', 'js/interiors.js', 'js/main.js', 'js/map.js', 'js/places.js', 'js/sky.js',
   'js/textures.js', 'js/ui.js', 'js/util.js', 'js/world.js'];
 var STATIC = ['manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 var ASSETS = [BASE].concat(VERSIONED.map(function (f) { return BASE + f + '?v=' + V; }), STATIC.map(function (f) { return BASE + f; }));

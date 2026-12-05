@@ -356,7 +356,7 @@ function dining(B, I, o, ceil, doors, P, R){
   }
   // big white globe lamps hanging from the dark ceiling, at a few heights
   const globe = mat('globe', { color: 0xdce8dc, emissive: 0xe8f4e0, emissiveIntensity: 0.32, roughness: 0.5 }), rod = mat('chain', { color: 0x2a2a2a });
-  const ball = new THREE.SphereGeometry(0.45, 14, 10);
+  const ball = new THREE.SphereGeometry(0.45, 10, 7);
   for (let s = -o.L + 2.5; s < o.L - 2; s += 3.6) for (let t = -o.W + 2.5; t < o.W - 2; t += 3.6){
     const [x, z] = W_(o, s, t); if (!fits(I, x, z, 0.8)) continue;
     const y = ceil - 0.85 - R() * 0.45;

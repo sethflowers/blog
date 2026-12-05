@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { V, clamp, damp } from './util.js';
 import { setAnisotropy } from './textures.js';
 import { Sky } from './sky.js';
-import { buildWorld, walkable, cellAt, INDOOR, LIMITS, named, places } from './world.js';
+import { buildWorld, walkable, cellAt, INDOOR, LIMITS, named, places, groundY } from './world.js';
 import { inPoly, distToPoly } from './build.js';
 import { TOUR } from './places.js';
 import { ScreenUI, VRPanel, WristPanel } from './ui.js';
@@ -96,7 +96,7 @@ function goTo(p){
   say(`📍 ${p.title || p.name}`);
 }
 function setPos(x, z, yaw){
-  player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = -0.05;
+  player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = -0.05; player.y = undefined;
   if (mode === 'vr'){
     // put the play space so that your head lands on the spot, facing yaw
     const e = new THREE.Euler().setFromQuaternion(headQuat, 'YXZ');
@@ -322,9 +322,18 @@ function vrFrame(dt){
   player.pos.copy(before);
   moveOnFoot(dt, mx, my, headYaw(), player.run);
   rig.position.x += player.pos.x - before.x; rig.position.z += player.pos.z - before.z;
+  rig.position.y = feet(dt);           // up and down the slopes (the play space's floor is the ground under you)
   player.lastHead = player.pos.clone();
   if (L.aDown) placesPanel();     // X
   if (L.bDown) mapPanel();        // Y
+}
+
+// the height of the ground (or floor) under you, eased a little so a doorstep isn't a jolt
+function feet(dt){
+  const g = groundY(player.pos.x, player.pos.z);
+  if (player.y === undefined || Math.abs(g - player.y) > 3) player.y = g;
+  player.y += (g - player.y) * Math.min(1, dt * 10);
+  return player.y;
 }
 
 // ---------- the frame ----------
@@ -361,7 +370,7 @@ function simulate(dt, first){
       moveOnFoot(dt, mx, my, player.yaw, player.run || K.ShiftLeft || K.ShiftRight);
     }
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
-    camera.position.set(player.pos.x, EYE, player.pos.z);
+    camera.position.set(player.pos.x, EYE + feet(dt), player.pos.z);
     camera.quaternion.setFromEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
     headPos.copy(camera.position); headQuat.copy(camera.quaternion);
   } else titleCam(dt);
@@ -490,7 +499,7 @@ renderer.setAnimationLoop(frame);
 window.__peddie = {
   get mode(){ return mode; }, world, player, places, named, renderer, camera, scene, rig, vr, vrPanel, screenUI, settings, save,
   timeScale: 1, noRender: false, input: null,
-  startPlay, startVR, goTo, placesPanel, mapPanel, menuPanel, placeInfo, closePanel, tap, buildingAt, walkable, cellAt,
+  startPlay, startVR, goTo, placesPanel, mapPanel, menuPanel, placeInfo, closePanel, tap, buildingAt, walkable, cellAt, groundY,
   get here(){ return here; }, get head(){ return headPos.toArray(); },
   look(yaw, pitch){ player.yaw = yaw; player.pitch = pitch; },
   renderNow(){ renderer.render(scene, camera); },

@@ -10,6 +10,7 @@ import { Builder, toPts, areaXZ, inPoly, centroid, distToPoly, obb, roofRect, in
 import { mat, tex, QA } from './textures.js';
 import { rng, textCanvas } from './util.js';
 import { buildInterior, chapelEnd, CHAPEL_PITCH } from './interiors.js';
+import { heightAt, normalAt, GRID } from './terrain.js';
 
 // ---------- the walking grid ----------
 export const CELL = 0.5;
@@ -50,6 +51,14 @@ export function markLine(a, b, bits, r = 0.15){
   }
 }
 function markDisc(x, z, r, bits){ for (let dz = -r; dz <= r; dz += CELL * 0.8) for (let dx = -r; dx <= r; dx += CELL * 0.8) if (dx * dx + dz * dz <= r * r) mark(x + dx, z + dz, bits); }
+// where your feet are: the ground outside, the floor inside a building (each one is level, at the height
+// of the ground at its door)
+const floors = [];
+export function groundY(x, z){
+  if (cellAt(x, z) & INDOOR) for (const f of floors) if (x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && inPoly(x, z, f.P)) return f.y;
+  return heightAt(x, z);
+}
+export { heightAt };
 // can you stand here? (a circle of radius r)
 export function walkable(x, z, r = 0.25){
   for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]){
@@ -75,23 +84,28 @@ export function buildWorld(scene, opts = {}){
   YEAR = opts.year || 1982;
   const root = new THREE.Group(); scene.add(root);
   const B = new Builder();
+  B.ground = heightAt; B.normal = normalAt; B.grid = GRID.step; B.gx0 = GRID.x0; B.gz0 = GRID.z0;
   const R = rng(1864);
   // the ground
   // in tiles, not one huge square: a triangle kilometres across loses depth precision, and the roads
   // 7 cm above it flickered and vanished when seen from eye height
-  const grass = mat('grass'), T = 40;
-  for (let x = BOUNDS.x0 - 200; x < BOUNDS.x1 + 200; x += T) for (let z = BOUNDS.z0 - 200; z < BOUNDS.z1 + 200; z += T) B.flat(grass, [[x, z], [x + T, z], [x + T, z + T], [x, z + T]], 0, 1 / 6);
+  // squares lined up with the terrain grid, so each is cut only along the cells' diagonals
+  const grass = mat('grass'), T = GRID.step * 3;
+  const X0 = GRID.x0 + Math.floor((BOUNDS.x0 - 200 - GRID.x0) / T) * T, Z0 = GRID.z0 + Math.floor((BOUNDS.z0 - 200 - GRID.z0) / T) * T;
+  const X1 = GRID.x0 + Math.ceil((BOUNDS.x1 + 200 - GRID.x0) / T) * T, Z1 = GRID.z0 + Math.ceil((BOUNDS.z1 + 200 - GRID.z0) / T) * T;
+  for (let x = X0; x < X1; x += T) for (let z = Z0; z < Z1; z += T) B.flat(grass, [[x, z], [x + T, z], [x + T, z + T], [x, z + T]], -0.04, 1 / 6);
   // and farther out, bigger squares a little lower, out to the fog
-  const X0 = BOUNDS.x0 - 200, X1 = BOUNDS.x1 + 200 + ((BOUNDS.x1 - BOUNDS.x0 + 400) % T ? T - (BOUNDS.x1 - BOUNDS.x0 + 400) % T : 0), Z0 = BOUNDS.z0 - 200, Z1 = BOUNDS.z1 + 200 + ((BOUNDS.z1 - BOUNDS.z0 + 400) % T ? T - (BOUNDS.z1 - BOUNDS.z0 + 400) % T : 0);
   const F = 1400, S = 200;
+  B.grid = S;                         // far away, in the fog: cut coarsely
   for (let x = X0 - F; x < X1 + F; x += S) for (let z = Z0 - F; z < Z1 + F; z += S){
     if (x >= X0 && x + S <= X1 && z >= Z0 && z + S <= Z1) continue;
     const cx0 = Math.max(x, X0), cx1 = Math.min(x + S, X1), cz0 = Math.max(z, Z0), cz1 = Math.min(z + S, Z1);
     if (cx0 < cx1 && cz0 < cz1){
       // this big square overlaps the near tiles: draw only the parts outside them
-      for (const [a0, a1, b0, b1] of [[x, cx0, z, z + S], [cx1, x + S, z, z + S], [cx0, cx1, z, cz0], [cx0, cx1, cz1, z + S]]) if (a1 > a0 && b1 > b0) B.flat(grass, [[a0, b0], [a1, b0], [a1, b1], [a0, b1]], 0, 1 / 6);
-    } else B.flat(grass, [[x, z], [x + S, z], [x + S, z + S], [x, z + S]], 0, 1 / 6);
+      for (const [a0, a1, b0, b1] of [[x, cx0, z, z + S], [cx1, x + S, z, z + S], [cx0, cx1, z, cz0], [cx0, cx1, cz1, z + S]]) if (a1 > a0 && b1 > b0) B.flat(grass, [[a0, b0], [a1, b0], [a1, b1], [a0, b1]], -0.04, 1 / 6);
+    } else B.flat(grass, [[x, z], [x + S, z], [x + S, z + S], [x, z + S]], -0.04, 1 / 6);
   }
+  B.grid = GRID.step;
 
   // ---- areas: water, fields, parking, woods ----
   const waters = [];
@@ -133,7 +147,7 @@ export function buildWorld(scene, opts = {}){
   const signs = new Signs();
   // is (x, z) inside some building other than b? (a door must not open into the house next door)
   const inOther = (b, x, z) => list.some((q) => q !== b && inPoly(x, z, q.P));
-  for (const b of list) building(B, b, signs, root, R, inOther);
+  for (const b of list){ building(B, b, signs, root, R, inOther); B.anchor = null; }
 
   // the quad, where Wilson Hall stood (1869–1978): a flagpole and a plaque
   flagpole(B, -95, 92, root);
@@ -180,6 +194,8 @@ function building(B, b, signs, root, R, inOther){
   }
   const P = b.P, A = Math.abs(areaXZ(P));
   if (A < 6) return;
+  // each building stands level at the height of the ground at its door (worked out below); its
+  // foundation shows where the ground falls away
   const o = obb(P), rect = A / o.area;
   const kind = info.kind || (b.k === 'house' || b.k === 'detached' || b.k === 'residential' ? 'house' : b.k === 'garage' || b.k === 'shed' ? 'shed' : b.k === 'apartments' ? 'apartments' : b.k === 'dormitory' ? 'dorm' : b.k === 'school' ? 'academic' : b.k === 'church' ? 'church' : A < 330 ? 'house' : 'town');
   let style = info.style, roof = info.roof, lv = info.lv || +b.lv || 0, storey = info.storey || 3.3;
@@ -206,6 +222,9 @@ function building(B, b, signs, root, R, inOther){
   // which side faces the street or a path: the door goes there
   const door = doorEdge(P);
   const doorN = door ? outward(P, P[door.k], P[(door.k + 1) % P.length]) : null;
+  let lowest = 1e9; for (const q of P) lowest = Math.min(lowest, heightAt(q[0], q[1]));
+  const base = door ? heightAt((P[door.k][0] + P[(door.k + 1) % P.length][0]) / 2 + doorN[0] * 1.5, (P[door.k][1] + P[(door.k + 1) % P.length][1]) / 2 + doorN[1] * 1.5) : heightAt(...centroid(P));
+  B.anchor = base;
   // 337 South Main Street is drawn from the user's photo, and the other houses along South Main (many of
   // them Victorian, the user says) as variations on it
   const vic = !door ? null : info.special === 'queenanne' ? { colour: info.colour || 'lavender', HW: 5.5, D: 12, bay: true, tip: true }
@@ -224,6 +243,12 @@ function building(B, b, signs, root, R, inOther){
     fillPoly(P, BLOCK | NOTREE);
   }
   fillPoly(inset(P, -3), NOTREE);
+  if (interior){ let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of P){ x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } floors.push({ P, y: base, x0, x1, z0, z1 }); }
+  // the foundation, down to the ground on the low side
+  if (lowest < base - 0.02){
+    const found = mat('foundation', { tex: 'brick_plain', color: 0xa89888 }), Q = qa ? qa.main : P;
+    for (let k = 0; k < Q.length; k++){ const a = Q[k], c = Q[(k + 1) % Q.length]; B.wall(found, a, c, lowest - base - 0.3, 0, outward(Q, a, c), 2, 1); }
+  }
 
   // the roof
   const plain = style.startsWith('brick') ? mat('brick_plain') : wallMat;
@@ -533,7 +558,7 @@ function flagpole(B, x, z, root){
   tc.tex.needsUpdate = true;
   const geo = new THREE.PlaneGeometry(2.6, 1.4, 12, 1); geo.translate(1.3, 0, 0);
   const flag = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tc.tex, side: THREE.DoubleSide, roughness: 0.8 }));
-  flag.position.set(x + 0.08, 13.2, z); flag.castShadow = true;
+  flag.position.set(x + 0.08, 13.2 + heightAt(x, z), z); flag.castShadow = true;
   root.add(flag);
   const base = geo.attributes.position.array.slice();
   flag.userData.wave = (t) => {
@@ -625,6 +650,7 @@ function driveway(B, P, n, plain, roofMat){                                     
   const gL = 6.6, gW = 6.0, fGarage = fBack - 8;                  // the garage's front wall
   const asphalt = mat('drive', { tex: 'asphalt', color: 0xd8d4cc });
   const quad = (f0, f1, r0, r1) => [W(f0, r0), W(f0, r1), W(f1, r1), W(f1, r0)];
+  const keep = B.anchor; B.anchor = null;                         // the drive follows the ground
   const drive = quad(fStreet, fGarage - 0.1, rc - hw, rc + hw);
   B.flat(asphalt, drive, 0.04, 1 / 4); fillPoly(drive, PAVED | NOTREE);
   // the parking bay: off the left side, halfway up, running along the back of the house
@@ -633,12 +659,14 @@ function driveway(B, P, n, plain, roofMat){                                     
   // the garage: clapboard walls, a gable roof with its end to the drive, a white door
   const g0 = fGarage, g1 = fGarage - gL, r0 = rc - gW / 2, r1 = rc + gW / 2, h = 2.7;
   const G = [W(g0, r0), W(g0, r1), W(g1, r1), W(g1, r0)];
+  B.anchor = heightAt(...W(g0, rc));                               // the garage stands level at its door
   for (let k = 0; k < 4; k++){ const p0 = G[k], p1 = G[(k + 1) % 4]; B.wall(plain, p0, p1, 0, h, outward(G, p0, p1), 3.6, 2.9); }
   const [cx, cz] = W((g0 + g1) / 2, rc);
   roofRect(B, roofMat, plain, { cx, cz, ux: n[0], uz: n[1], vx: r[0], vz: r[1], L: gL / 2, W: gW / 2 }, h, 'gable', 0.6, 0.3);
   const [ax, az] = W(g0 + 0.03, rc - 1.3), [bx, bz] = W(g0 + 0.03, rc + 1.3);
   B.quad(mat('garage_door'), [ax, 0, az], [bx, 0, bz], [bx, 2.2, bz], [ax, 2.2, az], [0, 0], [1, 0], [1, 1], [0, 1], [n[0], 0, n[1]]);
   fillPoly(G, BLOCK | NOTREE);
+  B.anchor = keep;
 }
 
 // South Main Street, for "is this house on it?"
@@ -760,7 +788,8 @@ function victorian(B, P, n, roofMat, V){
   let fEnd = pd + 2;
   for (let f = pd + 2; f < pd + 30; f += 0.5){ const [x, z] = W(f, stepsR); fEnd = f; if (cellAt(x, z) & PAVED) break; }
   const walk = [W(pd + 1.8, stepsR - 0.6), W(pd + 1.8, stepsR + 0.6), W(fEnd, stepsR + 0.6), W(fEnd, stepsR - 0.6)];
-  B.flat(mat('path'), walk, 0.05, 1 / 4); fillPoly(walk, PAVED | NOTREE);
+  { const keep = B.anchor; B.anchor = null; B.flat(mat('path'), walk, 0.05, 1 / 4); B.anchor = keep; }       // the walk follows the ground
+  fillPoly(walk, PAVED | NOTREE);
   fillPoly(inset(mainW, -3), NOTREE);
   const [dx, dz] = W(pd + 3.5, stepsR), [sx, sz] = W(pd + 4.5, stepsR - 2.2);
   return { main: mainW, top: Y1 + HW * 0.8, door: { x: dx, z: dz, yaw }, sign: [sx, sz, yaw] };
@@ -770,7 +799,7 @@ function victorian(B, P, n, roofMat, V){
 // streets, big cars in the parking lots, lamp posts on the campus paths, basketball hoops ----
 const CAR_COLOURS = [0x9a1e1e, 0xe8e0c8, 0x5a3a24, 0x1e2a4a, 0xb8bcc0, 0x2a4a2a, 0xc8a050, 0x7a1a2a];
 function streetLife(B, R){
-  const wood = mat('pole', { color: 0x5a4632 }), wire = mat('wire', { color: 0x1a1a1a }), dark = mat('lamppost', { color: 0x22262a, roughness: 0.6 });
+  const wood = mat('pole', { color: 0x5a4632 }), wire = mat('wire', { color: 0x1a1a1a, side: THREE.DoubleSide }) /* flat ribbons, seen from both sides */, dark = mat('lamppost', { color: 0x22262a, roughness: 0.6 });
   const lamp = mat('lamp_glass', { color: 0xfff8e8, emissive: 0xffe8b0, emissiveIntensity: 0.6 });
   const streets = ['primary', 'secondary', 'tertiary', 'residential'];
   let poles = 0, lamps = 0;
@@ -795,8 +824,13 @@ function streetLife(B, R){
           if (prev && Math.hypot(prev[0] - x, prev[1] - z) < gap * 1.6){
             for (const k of [-0.7, 0, 0.7]){
               const ax = prev[0] + prev[2] * k, az = prev[1] + prev[3] * k, bx = x - uz * k, bz = z + ux * k;
-              const len = Math.hypot(bx - ax, bz - az);
-              B.box(wire, (ax + bx) / 2, k === 0 ? 8.1 : 8.6, (az + bz) / 2, len, 0.03, 0.03, Math.atan2(-(bz - az), bx - ax), 1);
+              // from the top of one pole to the top of the next, whatever the ground does between them
+              const ya = heightAt(prev[0], prev[1]) + (k === 0 ? 8.1 : 8.6), yb = heightAt(x, z) + (k === 0 ? 8.1 : 8.6);
+              const L2 = Math.hypot(bx - ax, bz - az), px = -(bz - az) / L2 * 0.015, pz = (bx - ax) / L2 * 0.015;
+              B.raw(() => {
+                B.quad(wire, [ax, ya - 0.015, az], [bx, yb - 0.015, bz], [bx, yb + 0.015, bz], [ax, ya + 0.015, az], [0, 0], [1, 0], [1, 1], [0, 1], [px, 0, pz]);
+                B.quad(wire, [ax - px, ya, az - pz], [bx - px, yb, bz - pz], [bx + px, yb, bz + pz], [ax + px, ya, az + pz], [0, 0], [1, 0], [1, 1], [0, 1], [0, 1, 0]);
+              });
             }
           }
           prev = [x, z, -uz, ux];
@@ -907,12 +941,13 @@ function plantTrees(root, list, R){
   let li = 0, pi = 0;
   spots.forEach(([x, z, pine], i) => {
     const s = 0.8 + R() * 0.6, th = (pine ? 1.4 : 3.2) * s;
-    m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(s, th, s)); trunks.setMatrixAt(i, m);
-    if (pine){ m.compose(new THREE.Vector3(x, th * 0.6, z), q.identity(), new THREE.Vector3(2.2 * s, 7.5 * s, 2.2 * s)); pines.setMatrixAt(pi++, m); }
+    const gy = heightAt(x, z) - 0.05;
+    m.compose(new THREE.Vector3(x, gy, z), q.identity(), new THREE.Vector3(s, th, s)); trunks.setMatrixAt(i, m);
+    if (pine){ m.compose(new THREE.Vector3(x, gy + th * 0.6, z), q.identity(), new THREE.Vector3(2.2 * s, 7.5 * s, 2.2 * s)); pines.setMatrixAt(pi++, m); }
     else {
       const r = (2.4 + R() * 1.6) * s;
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6);
-      m.compose(new THREE.Vector3(x, th + r * 0.7, z), q, new THREE.Vector3(r, r * (0.85 + R() * 0.3), r)); leaves.setMatrixAt(li, m);
+      m.compose(new THREE.Vector3(x, gy + th + r * 0.7, z), q, new THREE.Vector3(r, r * (0.85 + R() * 0.3), r)); leaves.setMatrixAt(li, m);
       // early autumn: mostly green, a few turning
       leaves.setColorAt(li, col.set(greens[R() < 0.8 ? (R() * 5) | 0 : 5 + ((R() * 2) | 0)])); li++;
     }

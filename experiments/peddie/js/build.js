@@ -48,22 +48,91 @@ export function triangulate(P){
 
 // ---------- the builder ----------
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3();
+// split each convex polygon (corners [x, y, z, u, v]) along the lines f(p) = whole number
+// is the quad a, b, c, d (in x and z) convex? (a flat one with all turns the same way)
+function convex4(a, b, c, d){
+  const P = [a, b, c, d]; let sg = 0;
+  for (let i = 0; i < 4; i++){
+    const p = P[i], q = P[(i + 1) % 4], r = P[(i + 2) % 4];
+    const cr = (q[0] - p[0]) * (r[2] - q[2]) - (q[2] - p[2]) * (r[0] - q[0]);
+    if (Math.abs(cr) < 1e-9) return false;
+    if (sg === 0) sg = Math.sign(cr); else if (Math.sign(cr) !== sg) return false;
+  }
+  return true;
+}
+function cut(polys, f){
+  const out = [];
+  for (let P of polys){
+    let lo = Infinity, hi = -Infinity;
+    for (const p of P){ const v = f(p); if (v < lo) lo = v; if (v > hi) hi = v; }
+    for (let k = Math.floor(lo) + 1; k < hi; k++){
+      const A = [], B = [];
+      for (let i = 0; i < P.length; i++){
+        const p = P[i], q = P[(i + 1) % P.length], dp = f(p) - k, dq = f(q) - k;
+        if (dp <= 0) A.push(p); if (dp >= 0) B.push(p);
+        if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)){ const t = dp / (dp - dq), m = p.map((v, j) => v + (q[j] - v) * t); A.push(m); B.push(m); }
+      }
+      if (A.length >= 3) out.push(A);
+      P = B; if (P.length < 3) break;
+    }
+    if (P.length >= 3) out.push(P);
+  }
+  return out;
+}
 export class Builder {
-  constructor(){ this.parts = new Map(); }
+  // ground: a height function (x, z) => y. While anchor is null, everything added follows the ground (big
+  // triangles are cut along the terrain grid so roads and fields drape over it); with an anchor
+  // set, everything is lifted by that one height instead (a building stays level).
+  constructor(){ this.parts = new Map(); this.ground = null; this.normal = null; this._nrm = null; this.anchor = null; this.grid = 10; this.gx0 = 0; this.gz0 = 0; }
+  // added in absolute heights: not lifted by the ground or the anchor
+  raw(fn){ const k = this._raw; this._raw = true; fn(); this._raw = k; }
+  // a rigid thing (a box, a post) stands on the ground under its middle instead of bending over it
+  rigid(x, z, fn){ const k = this.anchor; if (this.ground && k === null && !this._raw) this.anchor = this.ground(x, z); fn(); this.anchor = k; }
+  lift(x, z){ return this.anchor !== null ? this.anchor : this.ground ? this.ground(x, z) : 0; }
   part(mat){ let p = this.parts.get(mat); if (!p){ p = { pos: [], nrm: [], uv: [], col: [] }; this.parts.set(mat, p); } return p; }
   // a triangle; flips it if its face doesn't point along `want` (when given)
   tri(mat, a, b, c, ua, ub, uc, want){
+    if (this.ground && this.anchor === null && !this._raw) return this.drape(mat, [[...a, ...ua], [...b, ...ub], [...c, ...uc]], want);
+    if (this.anchor !== null && !this._raw){ const y = this.anchor; a = [a[0], a[1] + y, a[2]]; b = [b[0], b[1] + y, b[2]]; c = [c[0], c[1] + y, c[2]]; }
     _a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); _b.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
     _n.crossVectors(_a, _b);
-    if (want && _n.x * want[0] + _n.y * want[1] + _n.z * want[2] < 0){ [b, c] = [c, b]; [ub, uc] = [uc, ub]; _n.negate(); }
+    let N = this._nrm;
+    if (want && _n.x * want[0] + _n.y * want[1] + _n.z * want[2] < 0){ [b, c] = [c, b]; [ub, uc] = [uc, ub]; _n.negate(); if (N) N = [N[0], N[2], N[1]]; }
     _n.normalize();
     const p = this.part(mat);
     p.pos.push(...a, ...b, ...c); p.uv.push(...ua, ...ub, ...uc);
-    for (let i = 0; i < 3; i++) p.nrm.push(_n.x, _n.y, _n.z);
+    if (N) p.nrm.push(...N[0], ...N[1], ...N[2]);
+    else for (let i = 0; i < 3; i++) p.nrm.push(_n.x, _n.y, _n.z);
   }
-  quad(mat, a, b, c, d, ua, ub, uc, ud, want){ this.tri(mat, a, b, c, ua, ub, uc, want); this.tri(mat, a, c, d, ua, uc, ud, want); }
+  // a convex polygon (corners [x, y, z, u, v]) laid over the ground: cut along the terrain grid's lines
+  // (columns, rows and each cell's diagonal) so every piece lies inside one flat terrain triangle, and
+  // lifting its corners keeps it exactly parallel to the ground (no layer pokes through another)
+  drape(mat, poly, want){
+    const G = this.grid, X0 = this.gx0, Z0 = this.gz0;
+    let polys = cut([poly], (p) => (p[0] - X0) / G);
+    polys = cut(polys, (p) => (p[2] - Z0) / G);
+    polys = cut(polys, (p) => (p[0] - X0 + p[2] - Z0) / G);
+    // a surface lying flat (facing up) takes the ground's own smooth normals
+    const flat = this.normal && want && want[1] > 0.99 && Math.abs(poly[0][1] - poly[1][1]) + Math.abs(poly[0][1] - poly[2][1]) < 1e-6;
+    this._raw = true;
+    for (const P of polys){
+      const L = P.map((p) => [p[0], p[1] + this.ground(p[0], p[2]), p[2]]);
+      for (let i = 1; i + 1 < P.length; i++){
+        const A = P[0], B = P[i], C = P[i + 1];
+        if (Math.abs((B[0] - A[0]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[0] - A[0])) < 1e-7 && Math.abs(B[1] - A[1]) + Math.abs(C[1] - A[1]) < 1e-6) continue;
+        if (flat){ const n = this.normal; this._nrm = [n(A[0], A[2]), n(B[0], B[2]), n(C[0], C[2])]; }
+        this.tri(mat, L[0], L[i], L[i + 1], [A[3], A[4]], [B[3], B[4]], [C[3], C[4]], want);
+        this._nrm = null;
+      }
+    }
+    this._raw = false;
+  }
+  quad(mat, a, b, c, d, ua, ub, uc, ud, want){
+    if (this.ground && this.anchor === null && !this._raw && convex4(a, b, c, d)) return this.drape(mat, [[...a, ...ua], [...b, ...ub], [...c, ...uc], [...d, ...ud]], want);
+    this.tri(mat, a, b, c, ua, ub, uc, want); this.tri(mat, a, c, d, ua, uc, ud, want); }
   // a box from its centre, size and turn about Y (UVs in metres times uvs)
   box(mat, x, y, z, sx, sy, sz, yaw = 0, uvs = 1){
+    if (this.ground && this.anchor === null && !this._raw) return this.rigid(x, z, () => this.box(mat, x, y, z, sx, sy, sz, yaw, uvs));
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const P = (dx, dy, dz) => [x + dx * c + dz * s, y + dy, z - dx * s + dz * c];
     const hx = sx / 2, hy = sy / 2, hz = sz / 2;
@@ -80,11 +149,13 @@ export class Builder {
   // any three.js geometry, moved to (x, y, z) and merged in (spheres for globe lamps and the like)
   geo(mat, g, x, y, z){
     const G = g.index ? g.toNonIndexed() : g, P = G.attributes.position, N = G.attributes.normal, U = G.attributes.uv, p = this.part(mat);
-    for (let i = 0; i < P.count; i++){ p.pos.push(P.getX(i) + x, P.getY(i) + y, P.getZ(i) + z); p.nrm.push(N.getX(i), N.getY(i), N.getZ(i)); p.uv.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); }
+    const dy = this.lift(x, z);
+    for (let i = 0; i < P.count; i++){ p.pos.push(P.getX(i) + x, P.getY(i) + y + dy, P.getZ(i) + z); p.nrm.push(N.getX(i), N.getY(i), N.getZ(i)); p.uv.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); }
     if (G !== g) G.dispose();
   }
   // a cylinder (or a cone when r1 = 0) standing on (x, y0, z)
   cyl(mat, x, y0, z, r0, r1, h, seg = 12, cap = true){
+    if (this.ground && this.anchor === null && !this._raw) return this.rigid(x, z, () => this.cyl(mat, x, y0, z, r0, r1, h, seg, cap));
     for (let i = 0; i < seg; i++){
       const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
       const p = (a, r, y) => [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
@@ -130,9 +201,18 @@ export class Builder {
         [a[0] * uvs, a[1] * uvs], [b[0] * uvs, b[1] * uvs], [c[0] * uvs, c[1] * uvs], [d[0] * uvs, d[1] * uvs], [0, 1, 0]);
     }
     // round the ends of each segment a little at the joins (a disc), so bends have no gaps
-    for (let i = 1; i < n - 1; i++) this.disc(mat, pts[i][0], pts[i][1], w / 2, y, uvs);
+    for (let i = 1; i < n - 1; i++){
+      const a = pts[i - 1], p = pts[i], b = pts[i + 1];
+      const t0 = Math.atan2(p[1] - a[1], p[0] - a[0]), t1 = Math.atan2(b[1] - p[1], b[0] - p[0]);
+      let turn = Math.abs(t1 - t0); if (turn > Math.PI) turn = 2 * Math.PI - turn;
+      if (turn > 0.17) this.disc(mat, p[0], p[1], w / 2, y, uvs);     // a nearly straight join needs none
+    }
   }
   disc(mat, x, z, r, y, uvs = 0.25, seg = 10){
+    if (this.ground && this.anchor === null && !this._raw){
+      const P = []; for (let i = seg - 1; i >= 0; i--){ const a = (i / seg) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; P.push([px, y, pz, px * uvs, pz * uvs]); }
+      return this.drape(mat, P, [0, 1, 0]);
+    }
     for (let i = 0; i < seg; i++){
       const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
       const p = [x + Math.cos(a0) * r, y, z + Math.sin(a0) * r], q = [x + Math.cos(a1) * r, y, z + Math.sin(a1) * r];

@@ -188,6 +188,47 @@ What broke: the house's outward directions were passed to the builder as 2 numbe
 on the mirrored ones the walls faced inward and vanished, leaving the inside of the roof showing.
 Now 176 draw calls and 286k triangles.
 
+## Version 1.5: the lie of the land
+
+The user remembers the chapel standing on a slight hill, with the ground going down in front of it and
+to the side toward 337. The ground heights come from the USGS 3DEP bare-earth lidar (1 m, through the
+National Map's elevation service), and they agree:
+
+- from the chapel toward 337 it is flat at first, then falls about 1.2 m over roughly 25 m (about
+  1.6 m in all, chapel to 337);
+- from the chapel's front to the quad it falls about 1 m (about 2 m to the middle of the quad).
+
+How it's built:
+
+- `_tools/peddie/terrain.py` downloads the elevation raster, smooths it a little and writes
+  `js/terrain-data.js` (heights every 5 m, in cm above 34 m). Re-run it to refresh:
+  `python3 _tools/peddie/terrain.py` (or give it a downloaded `.tif`).
+- `terrain.js` turns that into the ground actually drawn and walked on: flat triangles over a 15 m grid,
+  two per cell. `heightAt(x, z)` gives exactly that surface, so your feet are always on what you see.
+- The Builder drapes anything laid on the ground (grass, fields, roads, sidewalks, paths, drives): each
+  polygon is cut along the grid's columns, rows and diagonals, so every piece lies inside one flat
+  terrain triangle, and its corners are lifted. Layers stay exactly parallel, so the 1–6 cm gaps
+  between them still work (no z-fighting). Flat surfaces get the smooth lidar normals, so the grid
+  doesn't show as facets.
+- Rigid things stand level on the ground under them: buildings (anchored where you walk in, with a
+  brick foundation down to wherever the ground falls away), boxes, posts, trees, cars. The phone wires
+  run straight from pole top to pole top.
+- On screen your eyes stay 1.6 m above the ground (eased, so a doorstep isn't a jolt). In VR the play
+  space's floor is raised to the ground under your head every frame, so you walk up and down the
+  slopes in the headset too. Inside, the floor is the building's floor.
+
+What broke on the way:
+
+- The first try cut every triangle until no edge was over 8 m: 900,000 triangles (from 286,000).
+  The headset-emulated test walked only 0.7 m in 2.5 s and failed, because the frames were that slow.
+  The grid cutting (whole road quads and joint discs cut as one polygon, ground squares lined up with
+  the grid, no disc at nearly straight joins) brought it back to about 350,000.
+- Wires were boxes, so they were cut and bent over the ground like roads: 99,000 triangles. They are
+  two thin ribbons per span now.
+
+The test checks that the chapel is higher than 337 and the quad, that your eyes stay at eye height,
+and that in VR you stand on the ground by the chapel and lower down by 337.
+
 ## The 1980s: still to do
 
 The game can be set in the 1980s by rolling the campus back. What we know so far:

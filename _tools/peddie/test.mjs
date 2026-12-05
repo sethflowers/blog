@@ -154,6 +154,15 @@ await stand(-60, -470, -100, -380, 0.02); await shot('20-downtown');
 await ev(`(() => { const C = ${G}.camera; ${G}.advance(0.05); C.position.set(-60, 160, 330); C.lookAt(-110, 0, 60); })()`);
 await ev(`${G}.renderer.render(${G}.scene, ${G}.camera)`); await pg.screenshot({ path: path.join(OUT, '21-aerial.png') });
 
+// the lie of the land (USGS lidar): the chapel stands on a rise, the ground falls toward 337 and the quad
+{
+  const [hc, h337, hq] = await ev(`[[-128, 128], [-205, 80], [-120, 60]].map(([x, z]) => ${G}.groundY(x, z))`);
+  check(hc - h337 > 0.8 && hc - hq > 0.4, `the ground falls from the chapel toward 337 and the quad (${hc.toFixed(2)}, ${h337.toFixed(2)}, ${hq.toFixed(2)} m)`);
+  await ev(`${G}.goTo({ x: -205, z: 92, yaw: 0, title: 'here' })`); await ev(`${G}.advance(0.6)`);
+  const cy = await ev(`${G}.camera.position.y - ${G}.groundY(${G}.player.pos.x, ${G}.player.pos.z)`);
+  check(Math.abs(cy - 1.6) < 0.2, `your eyes stay at eye height above the ground (${cy.toFixed(2)} m)`);
+}
+
 // ---------- VR ----------
 if (IWER){
   await ev(G + '.startVR(true)');
@@ -173,6 +182,10 @@ if (IWER){
   await ev(`window.__iwer.controllers.left.updateAxes('thumbstick', 0, -1)`); await wait(2500); await ev(`window.__iwer.controllers.left.updateAxes('thumbstick', 0, 0)`); await wait(300);
   const h1 = await ev(G + '.head');
   check(Math.hypot(h1[0] - h0[0], h1[2] - h0[2]) > 0.8, 'the left stick walks you in VR');
+  // the play space's floor follows the ground under you: by the chapel and down by 337
+  const vrFloor = async (x, z) => { await ev(`${G}.goTo({ x: ${x}, z: ${z}, yaw: 0, title: 'here' })`); await wait(1200); return ev(`(() => { const h = ${G}.head; return [${G}.rig.position.y, ${G}.groundY(h[0], h[2])]; })()`); };
+  const fa = await vrFloor(-128, 128), fb = await vrFloor(-205, 92);
+  check(Math.abs(fa[0] - fa[1]) < 0.15 && Math.abs(fb[0] - fb[1]) < 0.15 && fa[0] - fb[0] > 0.5, `in VR you stand on the ground: up by the chapel, lower toward 337 (${fa[0].toFixed(2)} m, ${fb[0].toFixed(2)} m)`);
   await ev(`window.__iwer.controllers.left.updateButtonValue('x-button', 1)`); await wait(400); await ev(`window.__iwer.controllers.left.updateButtonValue('x-button', 0)`); await wait(400);
   check((await ev(G + '.panelTitle')) === 'Places', 'X opens Places in VR');
   await pg.screenshot({ path: path.join(OUT, '31-vr-places.png') });
