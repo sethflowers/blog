@@ -66,7 +66,57 @@ dorms. One page, `_experiments/peddie.html`; files in `experiments/peddie/`.
   - Trees were the biggest cost (170k triangles): 12-sided crowns and 5-sided open trunks halved it.
     About 97 draw calls and 200k triangles in total.
 
-## The 1980s (next)
+## Version 1.1: the 1982 photos, and a year switch
+
+The user found Corey Seeman's Flickr album of slides from the class of 1982's graduation
+(flickr.com/photos/cseeman/sets/72157625529783115, CC BY-NC-SA). The photos aren't copied into the
+game. They were used as reference only, for:
+
+- **The chapel.** Photo of the front steps: a portico of very tall white columns the full height of
+  the wall, a white-painted brick wall behind them, a classical doorway, a stone plaque reading
+  "AYER MEMORIAL CHAPEL", and a multi-pane window above it.
+  Photo of the side (red Oldsmobile in front): tall rectangular 12-over-12 windows in white frames,
+  a white cornice and a slate roof, with lit chandeliers showing through.
+  What changed: the arched windows (my guess) became `brick_colonial`, and the short columns became
+  full-height ones. Inside, plain white walls (`plaster_colonial`), clear windows and brass
+  chandeliers replaced the stained glass and lanterns.
+- **The dining hall** (five photos). Big white globe lamps hang at a few heights from a dark ceiling,
+  with a rust-orange band below it. The walls are green glazed tile, one side is all windows between
+  brick piers, and the counter front is white tile. The furniture is white tables on chrome legs and
+  orange plastic chairs, with red trays and amber tumblers. Banners with a bold 1970s pattern hang
+  from the ceiling.
+  How it's built: `diner_tile` on the counter wall, `diner_glass` (inside) and `diner_ext`
+  (outside) on the other long walls. `shell()` now takes a material per wall.
+  The same look is used for "Today" as well, since nobody has described today's.
+- **A low brick building with a huge brown metal roof band and deep dark windows** (two photos).
+  Probably the 1971 athletic center (the dining hall is far from the tennis courts seen through a
+  window in one photo). Drawn as `gym_1971` on the Graham Athletic Center. To confirm with the user.
+- **South Main Street.** Wooden telephone poles and wires, a mailbox, and big 1970s cars. The houses
+  include a dark red clapboard house with a slate roof, a yellow colonial with black shutters, a
+  foursquare, and a brown bungalow.
+  What was added: poles and wires along the named streets, `clapboard_red`, `clapboard_brown`, slate
+  roofs on a third of the houses, period cars in the parking lots, black lamp posts on the campus
+  paths, and basketball hoops on the courts.
+
+**The year switch.** Menu → Year: 1982 (the default) or Today. Changing it saves your place and
+reloads the page, because the world is built once for its year.
+
+- `places.js` gives each building a `since` and a `y1982` overlay of what was different, applied in
+  `building()`. Anything built after the year is left out, on the map too (`builtBy`).
+- In 1982:
+  - Annenberg Hall → Memorial Hall;
+  - Caspersen History House → Caspersen Science Center;
+  - Coates-Coleman → the library;
+  - the dining hall is "Dining Hall";
+  - Swig Arts Center (1989) is left out;
+  - the Annenberg Science Center (2005) is replaced by Mills Memorial Gymnasium. Its outline is a
+    stand-in (the science center's): the gym's real shape isn't known.
+- The test checks both years.
+
+Also: the Builder can merge any three.js geometry (`geo`, used for the globes). About 130 draw calls
+and 265k triangles.
+
+## The 1980s: still to do
 
 The game can be set in the 1980s by rolling the campus back. What we know so far:
 
@@ -78,7 +128,7 @@ The game can be set in the 1980s by rolling the campus back. What we know so far
 - Swig Arts Center was finished in 1989; the dining hall addition is from 1989.
 - The library addition and several newer buildings are after 1993; check each building's `since`.
 
-To do: a `year` switch that hides buildings newer than it, adds back Mills Gym (outline from old
-aerial photos), renames the ones above, and older cars/signs. Old aerials (historicaerials.com, USGS
+Still to do for 1982: Mills Gym's real outline and look, from old aerial photos. Check every other
+building's date: unnamed buildings from the current map are all still shown. Old aerials (historicaerials.com, USGS
 1980s photos) and yearbooks would pin down the rest. The user's own memories and photos are the best
 source for what the dorm rooms, chapel and dining hall looked like inside.

@@ -77,6 +77,12 @@ export class Builder {
     this.quad(mat, v[3], v[7], v[6], v[2], U(0, 0), U(sx, 0), U(sx, sz), U(0, sz), N(0, 1, 0));
     if (y - hy > 0.01) this.quad(mat, v[0], v[1], v[5], v[4], U(0, 0), U(sx, 0), U(sx, sz), U(0, sz), N(0, -1, 0));
   }
+  // any three.js geometry, moved to (x, y, z) and merged in (spheres for globe lamps and the like)
+  geo(mat, g, x, y, z){
+    const G = g.index ? g.toNonIndexed() : g, P = G.attributes.position, N = G.attributes.normal, U = G.attributes.uv, p = this.part(mat);
+    for (let i = 0; i < P.count; i++){ p.pos.push(P.getX(i) + x, P.getY(i) + y, P.getZ(i) + z); p.nrm.push(N.getX(i), N.getY(i), N.getZ(i)); p.uv.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); }
+    if (G !== g) G.dispose();
+  }
   // a cylinder (or a cone when r1 = 0) standing on (x, y0, z)
   cyl(mat, x, y0, z, r0, r1, h, seg = 12, cap = true){
     for (let i = 0; i < seg; i++){

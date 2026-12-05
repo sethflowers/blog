@@ -36,8 +36,12 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 15
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 const sky = new Sky(scene, renderer);
 sky.setShadowQuality(2048, 45);
-const world = buildWorld(scene);
+// the year comes from the settings, read early: the world is built for it
+const settings = { snap: true, time: 'afternoon', year: 1982 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) {}
+const world = buildWorld(scene, { year: settings.year });
 const indoorLight = new THREE.AmbientLight(0xfff4e4, 0); scene.add(indoorLight);
+{ const t = document.getElementById('t-sub'); if (t) t.textContent = settings.year < 2000 ? 'Walk around the campus and South Main Street in 1982.' : 'Walk around the campus and South Main Street today.'; }
 const screenUI = new ScreenUI();
 const vrPanel = new VRPanel(scene);
 const wrist = new WristPanel();
@@ -46,8 +50,6 @@ const wrist = new WristPanel();
 let mode = 'title';
 const START = { x: -226, z: 4, yaw: -Math.PI / 2 };        // on South Main Street, looking into campus
 const player = { pos: V(START.x, 0, START.z), yaw: START.yaw, pitch: -0.05, run: false };
-const settings = { snap: true, time: 'afternoon' };
-try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} };
 let save = { visited: {} };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
@@ -127,8 +129,18 @@ function mapPanel(){
     { text: 'Tap the map to go there.' },
   ] });
 }
+// changing the year rebuilds the campus: save where you are and start again
+function setYear(y){
+  if (settings.year === y){ menuPanel(); return; }
+  settings.year = y; saveSettings(); writeSave();
+  closePanel(); say('Loading ' + (y < 2000 ? '1982' : 'today') + '…');
+  const go = () => location.reload();
+  if (mode === 'vr' && renderer.xr.getSession()) renderer.xr.getSession().end().then(go, go); else setTimeout(go, 50);
+}
 function menuPanel(){
   showPanel({ title: 'Menu', sections: [
+    { heading: 'Year', text: settings.year < 2000 ? 'The campus in 1982: Memorial Hall, Mills Gym, the old dining hall, no arts or science center yet.' : 'The campus today, from the current map.',
+      buttons: [[1982, '1982'], [2026, 'Today']].map(([y, label]) => ({ label, kind: settings.year === y ? 'primary' : '', go: () => setYear(y) })) },
     { heading: 'Time of day', buttons: Object.keys(TIMES).map((k) => ({ label: k[0].toUpperCase() + k.slice(1), kind: settings.time === k ? 'primary' : '', go: () => { settings.time = k; saveSettings(); menuPanel(); } })) },
     ...(mode === 'vr' ? [{ heading: 'Turning', buttons: [{ label: 'Snap turn', kind: settings.snap ? 'primary' : '', go: () => { settings.snap = true; saveSettings(); menuPanel(); } }, { label: 'Smooth turn', kind: settings.snap ? '' : 'primary', go: () => { settings.snap = false; saveSettings(); menuPanel(); } }] }] : []),
     { heading: 'About', text: `Peddie v${VERSION}. The layout is from OpenStreetMap (© OpenStreetMap contributors). Buildings are modelled by hand from descriptions; houses marked "placeholder" stand in where the map has none.` },
@@ -443,9 +455,9 @@ function toTitle(){
 }
 function welcome(){
   showPanel({ title: 'Welcome to Peddie', sections: [
-    { text: 'You\'re on South Main Street in Hightstown, at the edge of the Peddie School campus. The layout comes from map data; the buildings are modelled from photos and descriptions.' },
+    { text: 'You\'re on South Main Street in Hightstown, at the edge of the Peddie School campus' + (settings.year < 2000 ? ', in 1982' : ', today') + '. The layout comes from map data; the buildings are modelled from photos and descriptions. Change the year in the Menu.' },
     { list: [
-      'Walk into Ayer Memorial Chapel, the dining hall (Caspersen Campus Center) and any of the dorms.',
+      'Walk into Ayer Memorial Chapel, the dining hall and any of the dorms.',
       mode === 'vr' ? 'Point at a building and pull the trigger to read about it.' : 'Tap a building to read about it.',
       'Places (' + (mode === 'vr' ? 'X' : '📍') + ') takes you anywhere; the map (' + (mode === 'vr' ? 'Y' : '🗺') + ') shows where you are.',
       'The quad is where Wilson Hall stood until 1978.',

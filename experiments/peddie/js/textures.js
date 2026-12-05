@@ -72,6 +72,39 @@ const MAKERS = {
   // the chapel: one tall round-arched window per bay, the full height of the wall
   brick_arched(){ const [c, g] = canvas(256); brickBase(g, 256, 256, 0x9c4430, '#c8b8a4', 25, 32, 7);
     window_(g, 92, 46, 72, 176, { arch: true, mullions: 2, rows: 6 }); g.fillStyle = '#e8e0d0'; g.fillRect(84, 228, 88, 8); return c; },
+  // the chapel as it looked in 1982 (Corey Seeman's graduation photos): tall rectangular 12-over-12
+  // windows in white frames, a white cornice along the top of the wall
+  brick_colonial(){ const [c, g] = canvas(256); brickBase(g, 256, 256, 0x9a4632, '#c8b8a4', 26, 32, 7);
+    window_(g, 98, 70, 60, 150, { mullions: 3, rows: 8, frame: '#f6f4ee', sill: '#f0ece2' });
+    g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, 256, 16); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 16, 256, 3); return c; },
+  // painted white brick (the chapel's front behind its columns)
+  brick_painted(){ const [c, g] = canvas(256); brickBase(g, 256, 256, 0xeeece6, '#d8d4cc', 27, 32, 7); return c; },
+  // a 1970s building: brick piers, deep dark glass between them, a brown standing-seam metal band above
+  // (the low brick buildings with the big brown roofs in the 1982 photos)
+  gym_1971(){ const [c, g] = canvas(512); brickBase(g, 512, 512, 0x9a4a34, '#b8a894', 28, 14, 5);
+    g.fillStyle = '#4a3a2e'; g.fillRect(0, 0, 512, 344); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 2;
+    for (let x = 6; x < 512; x += 20){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 344); g.stroke(); }
+    g.fillStyle = '#2a2a28'; g.fillRect(0, 344, 512, 8);
+    g.fillStyle = '#1e2428'; g.fillRect(70, 380, 372, 132); g.strokeStyle = '#3a3a38'; g.lineWidth = 5;
+    for (const x of [194, 318]){ g.beginPath(); g.moveTo(x, 380); g.lineTo(x, 512); g.stroke(); } return c; },
+  // the 1978 dining hall from outside: brick piers and tall glass, a dark band above
+  diner_ext(){ const [c, g] = canvas(256); brickBase(g, 256, 256, 0x9a4a34, '#b8a894', 29, 32, 9);
+    g.fillStyle = '#3e3028'; g.fillRect(0, 0, 256, 50);
+    const grd = g.createLinearGradient(0, 70, 0, 240); grd.addColorStop(0, '#2a3a44'); grd.addColorStop(1, '#4a5a64');
+    g.fillStyle = grd; g.fillRect(36, 70, 184, 170); g.strokeStyle = '#2a2420'; g.lineWidth = 5; g.strokeRect(36, 70, 184, 170);
+    g.beginPath(); g.moveTo(128, 70); g.lineTo(128, 240); g.stroke(); return c; },
+  // the 1982 dining hall inside: green glazed tile to door height, a rust-orange band above
+  diner_tile(){ const [c, g] = canvas(256); g.fillStyle = '#7a3a22'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#5e2c1a'; g.fillRect(0, 80, 256, 6);
+    g.fillStyle = '#5a8a74'; g.fillRect(0, 92, 256, 164); const r = rng(71);
+    for (let y = 92; y < 256; y += 16) for (let x = 0; x < 256; x += 16){ const k = 0.9 + r() * 0.16; g.fillStyle = `rgb(${92 * k | 0},${140 * k | 0},${118 * k | 0})`; g.fillRect(x + 1, y + 1, 14, 14); }
+    return c; },
+  // ...and its window wall: brick piers and big panes with dark frames looking out at the trees
+  diner_glass(){ const [c, g] = canvas(256); brickBase(g, 256, 256, 0x9a4a34, '#b8a894', 30, 32, 9);
+    g.fillStyle = '#7a3a22'; g.fillRect(0, 0, 256, 80); g.fillStyle = '#5e2c1a'; g.fillRect(0, 80, 256, 6);
+    const grd = g.createLinearGradient(0, 96, 0, 246); grd.addColorStop(0, '#d8e8e0'); grd.addColorStop(0.5, '#8ab07a'); grd.addColorStop(1, '#5a7a4a');
+    g.fillStyle = grd; g.fillRect(30, 96, 196, 150); g.strokeStyle = '#2a2420'; g.lineWidth = 6; g.strokeRect(30, 96, 196, 150);
+    g.beginPath(); g.moveTo(128, 96); g.lineTo(128, 246); g.stroke(); return c; },
   brick_plain(){ const [c, g] = canvas(256); brickBase(g, 256, 256, 0x9c4430, '#c8b8a4', 22); return c; },
   brick_dark(){ const [c, g] = canvas(256); brickBase(g, 256, 256, 0x7c3426, '#b0a090', 23);
     window_(g, 80, 50, 96, 140, { mullions: 2, rows: 3, frame: '#f4f0e6' }); g.fillStyle = '#e8e0d0'; g.fillRect(74, 34, 108, 12); return c; },
@@ -87,6 +120,9 @@ const MAKERS = {
   clapboard_grey(){ return siding(0xb8bcc0, 0x1a2a3a); },
   clapboard_blue(){ return siding(0x9ab0c4, 0xf0f0f0); },
   clapboard_green(){ return siding(0xa8b894, 0x2a2a2a); },
+  // the dark red and brown houses on South Main Street in the 1982 photos
+  clapboard_red(){ return siding(0x9a3a30, 0xf2efe6); },
+  clapboard_brown(){ return siding(0x5a4232, 0xe8e0cc); },
   shopfront(){ const [c, g] = canvas(256); brickBase(g, 256, 256, 0x8c4a38, '#b8a894', 41);
     window_(g, 40, 70, 176, 150, { mullions: 3, rows: 1, frame: '#2a2a2a', glass: '#2a3440' }); g.fillStyle = '#2a4a3a'; g.fillRect(30, 30, 196, 30); return c; },
   panel(){ const [c, g] = canvas(256); noiseFill(g, 256, 256, [196, 184, 162], 20, 0.05, 42);
@@ -106,6 +142,17 @@ const MAKERS = {
     g.fillStyle = '#8a6a48'; g.fillRect(0, 238, 256, 18); return c; },
   plaster(){ const [c, g] = canvas(128); noiseFill(g, 128, 128, [230, 224, 210], 12, 0.08, 62); g.fillStyle = '#8a6a48'; g.fillRect(0, 119, 128, 9); return c; },
   hall_wall(){ const [c, g] = canvas(128); noiseFill(g, 128, 128, [214, 206, 180], 12, 0.08, 63); g.fillStyle = '#6a4a30'; g.fillRect(0, 70, 128, 4); g.fillStyle = '#c8bea0'; g.fillRect(0, 74, 128, 54); return c; },
+  // the chapel inside: white plaster, tall clear multi-pane windows (you can see the lights through
+  // them in the 1982 photos), a dark wood rail and wainscot
+  plaster_colonial(){ const [c, g] = canvas(256); noiseFill(g, 256, 256, [240, 236, 226], 8, 0.05, 68);
+    g.fillStyle = '#ffffff'; g.fillRect(92, 64, 72, 162);
+    const grd = g.createLinearGradient(0, 70, 0, 222); grd.addColorStop(0, '#dcecf6'); grd.addColorStop(0.6, '#b8d0a8'); grd.addColorStop(1, '#e8eedc');
+    g.fillStyle = grd; g.fillRect(98, 70, 60, 150);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3;
+    for (let i = 1; i < 3; i++){ g.beginPath(); g.moveTo(98 + i * 20, 70); g.lineTo(98 + i * 20, 220); g.stroke(); }
+    for (let j = 1; j < 8; j++){ g.beginPath(); g.moveTo(98, 70 + j * 150 / 8); g.lineTo(158, 70 + j * 150 / 8); g.stroke(); }
+    g.fillStyle = '#f8f6f0'; g.fillRect(86, 222, 84, 6);
+    g.fillStyle = '#e8e2d4'; g.fillRect(0, 232, 256, 24); g.fillStyle = '#6a4a30'; g.fillRect(0, 230, 256, 3); return c; },
   stained(){ const [c, g] = canvas(256); noiseFill(g, 256, 256, [200, 192, 176], 14, 0.06, 64);
     const x = 84, y = 22, w = 88, h = 200;
     g.fillStyle = '#5a4a3a'; g.beginPath(); g.moveTo(x - 6, y + h + 6); g.lineTo(x - 6, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2 + 6, Math.PI, 0); g.lineTo(x + w + 6, y + h + 6); g.closePath(); g.fill();
@@ -133,7 +180,7 @@ function siding(col, shutter, plain = false){
   return c;
 }
 // the same siding without windows (gable ends)
-for (const [k, col] of Object.entries({ white: 0xf2efe6, cream: 0xece0bc, yellow: 0xe8cf86, grey: 0xb8bcc0, blue: 0x9ab0c4, green: 0xa8b894 })) MAKERS['siding_' + k] = () => siding(col, 0, true);
+for (const [k, col] of Object.entries({ white: 0xf2efe6, cream: 0xece0bc, yellow: 0xe8cf86, grey: 0xb8bcc0, blue: 0x9ab0c4, green: 0xa8b894, red: 0x9a3a30, brown: 0x5a4232 })) MAKERS['siding_' + k] = () => siding(col, 0, true);
 
 export function tex(name){
   if (cache.has(name)) return cache.get(name);

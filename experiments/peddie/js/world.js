@@ -66,7 +66,11 @@ const Y = { wood: 0.02, wetland: 0.02, grass: 0.015, pitch: 0.03, track: 0.04, w
 export const places = [];     // every named thing you can go to: { name, title, kind, x, z, yaw, poly, info, door }
 export const named = [];      // buildings with polygons, for "which building is this?"
 
-export function buildWorld(scene){
+// the year the game is set in: 1982 (the 1980s, as in the class of 1982's photos) or today
+export let YEAR = 1982;
+export const builtBy = (name) => { const i = INFO[name]; if (!i) return true; const since = YEAR < 2000 && i.y1982 && i.y1982.since || i.since; return !since || since <= YEAR; };
+export function buildWorld(scene, opts = {}){
+  YEAR = opts.year || 1982;
   const root = new THREE.Group(); scene.add(root);
   const B = new Builder();
   const R = rng(1864);
@@ -138,6 +142,7 @@ export function buildWorld(scene){
   places.push({ name: 'Downtown (Main Street)', title: 'Downtown Hightstown', kind: 'street', x: -40, z: -505, yaw: 0, info: { blurb: 'Main Street at the lake, where South Main Street begins. Peddie began in 1864 at the First Baptist Church on Main Street.' } });
 
   // ---- trees ----
+  streetLife(B, R);
   plantTrees(root, list, R);
   signs.build(root);
   const meshes = B.build(root);
@@ -159,9 +164,12 @@ function rectPts(x, z, w, d, rot){
 }
 
 // ---------- one building ----------
-const WALL_STYLES = ['clapboard_white', 'clapboard_cream', 'clapboard_yellow', 'clapboard_grey', 'clapboard_blue', 'clapboard_green'];
+const WALL_STYLES = ['clapboard_white', 'clapboard_cream', 'clapboard_yellow', 'clapboard_grey', 'clapboard_blue', 'clapboard_green', 'clapboard_red', 'clapboard_white', 'clapboard_brown', 'clapboard_yellow'];
 function building(B, b, signs, root, R, inOther){
-  const info = b.n && INFO[b.n] || (b.extra || null) || {};
+  let info = b.n && INFO[b.n] || (b.extra || null) || {};
+  // the campus as it was in the game's year: older names and looks, and nothing built after it
+  if (YEAR < 2000 && info.y1982) info = { ...info, ...info.y1982 };
+  if (info.since && info.since > YEAR) return;
   if (info.special === 'octagon'){
     const [cx, cz] = centroid(b.P), oct = [];
     for (let i = 0; i < 8; i++){ const a = -(i / 8) * Math.PI * 2 + Math.PI / 8; oct.push([cx + Math.cos(a) * 6.6, cz + Math.sin(a) * 6.6]); }
@@ -188,9 +196,9 @@ function building(B, b, signs, root, R, inOther){
   if ((roof === 'gable' || roof === 'hip') && rect < 0.9) roof = rect < 0.55 && kind !== 'house' ? 'flat' : 'mansard';
   // a sliver of height per building, so two that touch never share a roof plane
   const h = lv * storey + (b.i % 7) * 0.035;
-  const wallMat = mat(style), bay = info.special === 'chapel' ? 4.2 : kind === 'house' || kind === 'shed' ? 3.6 : style === 'panel' ? 8 : 3.4;
+  const wallMat = mat(style), bay = info.bay || (info.special === 'chapel' ? 4.2 : kind === 'house' || kind === 'shed' ? 3.6 : style === 'panel' ? 8 : 3.4);
   const enter = info.enter && !b.filler;
-  const roofMat = kind === 'house' || kind === 'shed' ? mat('shingle') : mat('slate');
+  const roofMat = kind === 'house' && b.i % 3 === 1 ? mat('slate') : kind === 'house' || kind === 'shed' ? mat('shingle') : mat('slate');
 
   // which side faces the street or a path: the door goes there
   const door = doorEdge(P);
@@ -351,20 +359,61 @@ function steeple(B, P, o, h){
   B.cyl(white, tx, T + 4.6, tz, 1.5, 1.4, 2.6, 8);
   B.cyl(white, tx, T + 7.2, tz, 1.45, 0, 9, 8);
   B.cyl(mat('gold', { color: 0xd8b040, metalness: 0.6, roughness: 0.3 }), tx, T + 16.1, tz, 0.12, 0.12, 0.7, 6);
-  // portico: four columns and a pediment in front of the door
-  const px = ex + o.ux * s * 2.6, pz = ez + o.uz * s * 2.6;
-  for (const t of [-0.75, -0.25, 0.25, 0.75]){
-    const cx = px + o.vx * t * 7.2, cz = pz + o.vz * t * 7.2;
-    B.cyl(white, cx, 0.3, cz, 0.36, 0.3, 6.2, 12); B.box(white, cx, 0.15, cz, 0.9, 0.3, 0.9, yaw, 1);
-    markDisc(cx, cz, 0.4, BLOCK);
+  // the portico, as in the 1982 photos: four tall white columns the full height of the wall, under a
+  // pediment, in front of a white-painted wall with a classical doorway, the name plaque and a window
+  portico(B, o, s, h, white);
+}
+let porticoFace = null;
+function portico(B, o, s, h, white){
+  const ux = o.ux * s, uz = o.uz * s, ex = o.cx + ux * o.L, ez = o.cz + uz * o.L;
+  const F = (t, d) => [ex + ux * d + o.vx * t, ez + uz * d + o.vz * t];
+  const yaw = Math.atan2(ux, uz), D = 3.4, HW = 5.2;
+  const step = mat('step', { color: 0xb0aaa0 });
+  // a porch two steps up (kept low: the walk has no heights)
+  let [x, z] = F(0, D / 2 + 0.1); B.box(step, x, 0.15, z, HW * 2 + 0.4, 0.3, D + 0.2, yaw, 1);
+  [x, z] = F(0, D + 0.45); B.box(step, x, 0.1, z, HW * 2 + 0.4, 0.2, 0.5, yaw, 1);
+  [x, z] = F(0, D + 0.95); B.box(step, x, 0.05, z, HW * 2 + 0.4, 0.1, 0.5, yaw, 1);
+  for (const t of [-3.75, -1.25, 1.25, 3.75]){
+    [x, z] = F(t, D - 0.6);
+    B.box(white, x, 0.45, z, 1.2, 0.3, 1.2, yaw, 1);
+    B.cyl(white, x, 0.6, z, 0.46, 0.4, h - 1.5, 16);
+    B.box(white, x, h - 0.82, z, 1.1, 0.14, 1.1, yaw, 1);
+    markDisc(x, z, 0.5, BLOCK);
   }
-  B.box(mat('step', { color: 0xb0aaa0 }), ex + o.ux * s * 1.7, 0.15, ez + o.uz * s * 1.7, 8.6, 0.3, 3.4, yaw, 1);
-  B.box(white, px - o.ux * s * 1.2, 6.75, pz - o.uz * s * 1.2, 8.4, 0.5, 3.4, yaw, 1);
-  // pediment: a triangle prism
-  const P0 = (t, y, d) => [px - o.ux * s * d + o.vx * t, y, pz - o.uz * s * d + o.vz * t];
-  B.tri(white, P0(-4.2, 7.0, -0.5), P0(4.2, 7.0, -0.5), P0(0, 9.0, -0.5), [0, 0], [1, 0], [0.5, 1], [o.ux * s, 0, o.uz * s]);
-  B.quad(mat('slate'), P0(-4.4, 6.95, -0.6), P0(0, 9.1, -0.6), P0(0, 9.1, 2.62), P0(-4.4, 6.95, 2.62), [0, 0], [1, 0], [1, 1], [0, 1], [-o.vx, 1, -o.vz]);
-  B.quad(mat('slate'), P0(4.4, 6.95, -0.6), P0(0, 9.1, -0.6), P0(0, 9.1, 2.62), P0(4.4, 6.95, 2.62), [0, 0], [1, 0], [1, 1], [0, 1], [o.vx, 1, o.vz]);
+  // entablature and pediment
+  [x, z] = F(0, (D + 0.2) / 2); B.box(white, x, h - 0.3, z, HW * 2, 0.9, D + 0.2, yaw, 1);
+  const rise = HW * CHAPEL_PITCH, y0 = h + 0.15;
+  const P3 = (t, y, d) => { const [px, pz] = F(t, d); return [px, y, pz]; };
+  B.tri(white, P3(-HW, y0, D + 0.2), P3(HW, y0, D + 0.2), P3(0, y0 + rise, D + 0.2), [0, 0], [1, 0], [0.5, 1], [ux, 0, uz]);
+  B.quad(mat('slate'), P3(-HW - 0.2, y0 - 0.05, D + 0.4), P3(0, y0 + rise + 0.1, D + 0.4), P3(0, y0 + rise + 0.1, -0.2), P3(-HW - 0.2, y0 - 0.05, -0.2), [0, 0], [1, 0], [1, 1], [0, 1], [-o.vx, 1, -o.vz]);
+  B.quad(mat('slate'), P3(HW + 0.2, y0 - 0.05, D + 0.4), P3(0, y0 + rise + 0.1, D + 0.4), P3(0, y0 + rise + 0.1, -0.2), P3(HW + 0.2, y0 - 0.05, -0.2), [0, 0], [1, 0], [1, 1], [0, 1], [o.vx, 1, o.vz]);
+  // the painted wall behind (around the door gap, which is 2.4 m wide and 3.6 m high)
+  const painted = mat('brick_painted'), dW = 1.2, dH = 3.6;
+  const wallQuad = (t0, t1, y1, y2, m, u = [0, 0, 1, 1]) => {
+    const a = P3(t0, y1, 0.03), b = P3(t1, y1, 0.03), c = P3(t1, y2, 0.03), d = P3(t0, y2, 0.03);
+    B.quad(m, a, b, c, d, [u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]], [ux, 0, uz]);
+  };
+  wallQuad(-HW, -dW - 0.35, 0, h, painted, [0, 0, (HW - dW - 0.35) / 3.4, h / 3.3]);
+  wallQuad(dW + 0.35, HW, 0, h, painted, [0, 0, (HW - dW - 0.35) / 3.4, h / 3.3]);
+  // above the door: the cornice, the plaque and the window, drawn once on a canvas
+  if (!porticoFace){
+    const tc = textCanvas(256, 512), g = tc.ctx;
+    g.fillStyle = '#eeece6'; g.fillRect(0, 0, 256, 512);
+    g.strokeStyle = 'rgba(0,0,0,0.06)'; for (let y = 0; y < 512; y += 8){ g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+    // window (12 panes) with a frame
+    g.fillStyle = '#ffffff'; g.fillRect(58, 28, 140, 190); g.fillStyle = '#4a5a68'; g.fillRect(68, 38, 120, 170);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 5; for (let i = 1; i < 3; i++){ g.beginPath(); g.moveTo(68 + i * 40, 38); g.lineTo(68 + i * 40, 208); g.stroke(); }
+    for (let j = 1; j < 4; j++){ g.beginPath(); g.moveTo(68, 38 + j * 42.5); g.lineTo(188, 38 + j * 42.5); g.stroke(); }
+    // the plaque
+    g.fillStyle = '#f6f4ee'; g.fillRect(28, 262, 200, 92); g.strokeStyle = '#c8c4b8'; g.lineWidth = 4; g.strokeRect(36, 270, 184, 76);
+    g.fillStyle = '#6a6458'; g.textAlign = 'center'; g.font = 'bold 26px Georgia, serif'; g.fillText('AYER', 128, 300); g.fillText('MEMORIAL CHAPEL', 128, 332);
+    // the door's cornice
+    g.fillStyle = '#ffffff'; g.fillRect(8, 440, 240, 30); g.fillStyle = '#d8d4cc'; g.fillRect(8, 470, 240, 6); g.fillRect(20, 476, 18, 36); g.fillRect(218, 476, 18, 36);
+    tc.tex.needsUpdate = true; porticoFace = new THREE.MeshStandardMaterial({ map: tc.tex, roughness: 0.8 });
+  }
+  wallQuad(-dW - 0.35, dW + 0.35, dH, h, porticoFace);
+  // the doorway's white pilasters
+  for (const t of [-dW - 0.18, dW + 0.18]){ [x, z] = F(t, 0.08); B.box(white, x, dH / 2, z, 0.34, dH, 0.14, yaw, 1); }
 }
 // Annenberg Hall: four Corinthian columns under a pediment, on the side facing the quad
 function templeFront(B, P, h){
@@ -547,6 +596,95 @@ class Signs {
 }
 
 // ---------- trees ----------
+// ---- what's on the streets, from the 1982 photos: wooden telephone poles and their wires along the
+// streets, big cars in the parking lots, lamp posts on the campus paths, basketball hoops ----
+const CAR_COLOURS = [0x9a1e1e, 0xe8e0c8, 0x5a3a24, 0x1e2a4a, 0xb8bcc0, 0x2a4a2a, 0xc8a050, 0x7a1a2a];
+function streetLife(B, R){
+  const wood = mat('pole', { color: 0x5a4632 }), wire = mat('wire', { color: 0x1a1a1a }), dark = mat('lamppost', { color: 0x22262a, roughness: 0.6 });
+  const lamp = mat('lamp_glass', { color: 0xfff8e8, emissive: 0xffe8b0, emissiveIntensity: 0.6 });
+  const streets = ['primary', 'secondary', 'tertiary', 'residential'];
+  let poles = 0, lamps = 0;
+  for (const r of ROADS){
+    const street = streets.includes(r.t), foot = (r.t === 'footway' || r.t === 'path') && r.p.length >= 4;
+    if (!street && !foot) continue;
+    const P = toPts(r.p), gap = street ? 38 : 30, off = street ? r.w / 2 + 2.6 : 1.3;
+    let carry = gap * 0.5, prev = null;
+    for (let i = 0; i + 1 < P.length; i++){
+      const a = P[i], c = P[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.01) continue;
+      const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
+      for (let d = carry; d < L; d += gap){
+        const x = a[0] + ux * d - uz * off, z = a[1] + uz * d + ux * off;
+        carry = d + gap - L;
+        if (cellAt(x, z) & (BLOCK | WATER | INDOOR)) { prev = null; continue; }
+        if (street){
+          if (poles > 260 || (!r.n && r.t === 'residential')) continue;
+          // the pole, its cross-arm, and wires to the last one
+          B.cyl(wood, x, 0, z, 0.13, 0.11, 9, 6);
+          B.box(wood, x, 8.5, z, 1.8, 0.12, 0.12, Math.atan2(-uz, ux) + Math.PI / 2, 1);
+          markDisc(x, z, 0.25, BLOCK); poles++;
+          if (prev && Math.hypot(prev[0] - x, prev[1] - z) < gap * 1.6){
+            for (const k of [-0.7, 0, 0.7]){
+              const ax = prev[0] + prev[2] * k, az = prev[1] + prev[3] * k, bx = x - uz * k, bz = z + ux * k;
+              const len = Math.hypot(bx - ax, bz - az);
+              B.box(wire, (ax + bx) / 2, k === 0 ? 8.1 : 8.6, (az + bz) / 2, len, 0.03, 0.03, Math.atan2(-(bz - az), bx - ax), 1);
+            }
+          }
+          prev = [x, z, -uz, ux];
+        } else if (inCampus(x, z) && lamps < 170){
+          B.cyl(dark, x, 0, z, 0.07, 0.05, 3.4, 6);
+          B.box(dark, x, 3.42, z, 0.42, 0.06, 0.42, 0, 1);
+          B.box(lamp, x, 3.7, z, 0.32, 0.5, 0.32, 0, 1);
+          B.cyl(dark, x, 3.95, z, 0.26, 0.02, 0.22, 4);
+          markDisc(x, z, 0.2, BLOCK); lamps++;
+        }
+      }
+    }
+  }
+  // parked cars: rows across each lot
+  const bodies = CAR_COLOURS.map((c, i) => mat('car' + i, { color: c, roughness: 0.35, metalness: 0.3 }));
+  const glass = mat('car_glass', { color: 0x1e2830, roughness: 0.1 }), tyre = mat('tyre', { color: 0x161616 }), chrome = mat('chrome', { color: 0xd0d4d8, metalness: 0.8, roughness: 0.25 });
+  let cars = 0;
+  for (const a of AREAS){
+    if (a.k !== 'parking') continue;
+    const P = toPts(a.p), o = obb(P);
+    for (let sv = -o.W + 3; sv <= o.W - 3; sv += 6) for (let su = -o.L + 1.6; su <= o.L - 1.6; su += 2.8){
+      if (cars > 140 || R() > 0.5) continue;
+      const x = o.cx + o.ux * su + o.vx * sv, z = o.cz + o.uz * su + o.vz * sv;
+      if (!inPoly(x, z, P) || (cellAt(x, z) & BLOCK)) continue;
+      const nose = R() < 0.5 ? 1 : -1;
+      car(B, x, z, Math.atan2(o.vx * nose, o.vz * nose), bodies[(R() * bodies.length) | 0], glass, tyre, chrome);
+      cars++;
+    }
+  }
+  // basketball hoops at both ends of the courts by the health center
+  const hoopMat = mat('backboard', { color: 0xf4f4f0 }), rim = mat('rim', { color: 0xd8501e, metalness: 0.4 });
+  for (const a of AREAS){
+    if (a.k !== 'pitch') continue;
+    const P = toPts(a.p), [cx, cz] = centroid(P);
+    if (![[101, 38], [120, 51]].some(([x, z]) => Math.hypot(x - cx, z - cz) < 6)) continue;
+    const o = obb(P);
+    for (const e of [-1, 1]){
+      const x = o.cx + o.ux * e * (o.L - 0.6), z = o.cz + o.uz * e * (o.L - 0.6), yaw = Math.atan2(o.ux, o.uz);
+      B.cyl(dark, x, 0, z, 0.08, 0.08, 3.4, 6);
+      B.box(hoopMat, x - o.ux * e * 0.5, 3.35, z - o.uz * e * 0.5, 1.8, 1.05, 0.05, yaw, 1);
+      B.cyl(rim, x - o.ux * e * 0.8, 3.05, z - o.uz * e * 0.8, 0.23, 0.23, 0.03, 10, false);
+      markDisc(x, z, 0.3, BLOCK);
+    }
+  }
+}
+const inCampus = (x, z) => x > -215 && x < 420 && z > -280 && z < 420;
+// a big 1970s car: long body, a low cabin, chrome bumpers, black tyres. yaw: the way the nose points
+function car(B, x, z, yaw, body, glass, tyre, chrome){
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const at = (f, side) => [x + s * f + c * side, z + c * f - s * side];      // f: forward, side: right
+  B.box(body, x, 0.62, z, 1.9, 0.62, 5.2, yaw, 1);
+  let [px, pz] = at(-0.35, 0); B.box(glass, px, 1.17, pz, 1.66, 0.5, 2.3, yaw, 1);
+  B.box(body, px, 1.44, pz, 1.7, 0.05, 2.0, yaw, 1);
+  for (const f of [2.62, -2.62]){ [px, pz] = at(f, 0); B.box(chrome, px, 0.45, pz, 1.96, 0.16, 0.1, yaw, 1); }
+  for (const f of [1.6, -1.6]) for (const side of [-0.86, 0.86]){ [px, pz] = at(f, side); B.box(tyre, px, 0.33, pz, 0.24, 0.66, 0.66, yaw, 1); }
+  const [ax, az] = at(1.9, 0), [bx, bz] = at(-1.9, 0); markDisc(ax, az, 1.0, BLOCK); markDisc(bx, bz, 1.0, BLOCK); markDisc(x, z, 1.0, BLOCK);
+}
+
 function plantTrees(root, list, R){
   const spots = [];
   const ok = (x, z) => { const c = cellAt(x, z); return !(c & (BLOCK | PAVED | WATER | NOTREE | FIELD)); };

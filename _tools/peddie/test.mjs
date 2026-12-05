@@ -180,6 +180,17 @@ if (IWER){
   await ev(G + '.noRender = true');
 }
 
+// the year: 1982 by default (Memorial Hall, Mills Gym, the old dining hall, no Swig Arts Center),
+// and Today from the menu (which reloads the page)
+const names = () => ev(`${G}.places.map((p) => p.title)`);
+let t1982 = await names();
+check(t1982.includes('Memorial Hall') && t1982.includes('Mills Memorial Gymnasium') && !t1982.includes('Swig Arts Center') && !t1982.includes('Annenberg Science Center'), 'in 1982 it is Memorial Hall and Mills Gym, and the arts and science centers aren\'t built yet');
+await ev(`localStorage.setItem('peddie-settings', JSON.stringify({ ...${G}.settings, year: 2026 }))`);
+await pg.reload(); await pg.waitForFunction('window.__peddie && window.__peddie.places.length > 30', null, { timeout: 120000 });
+const tNow = await names();
+check(tNow.includes('Annenberg Hall') && tNow.includes('Swig Arts Center') && tNow.includes('Annenberg Science Center') && !tNow.includes('Memorial Hall'), 'Today has Annenberg Hall, Swig and the science center');
+await ev(`localStorage.setItem('peddie-settings', JSON.stringify({ ...${G}.settings, year: 1982 }))`);
+
 const errs = errors.filter((e) => !/WebGL|GPU stall|swiftshader/i.test(e));
 check(errs.length === 0, 'no errors' + (errs.length ? ': ' + errs.slice(0, 5).join(' | ') : ''));
 console.log(`${failures ? failures + ' FAILED' : 'all passed'} in ${((Date.now() - t0) / 1000).toFixed(0)}s; screenshots in ${OUT}`);

@@ -23,14 +23,20 @@ export function buildInterior(B, b, info, g){
     const s = chapelEnd(o), ex = o.cx + o.ux * o.L * s, ez = o.cz + o.uz * o.L * s;
     const k = nearestEdge(P, ex, ez);
     doors = [{ k, t: paramOn(P, k, ex, ez), w: 2.4, dh: 3.6 }];
-    ceil = h - 0.3; inner = mat('stained'); floor = mat('wood_floor'); ceilMat = mat('chapel_ceiling', { tex: 'wood_floor', color: 0xd8c8b0 }); innerBay = 4.2; innerStorey = ceil;
+    ceil = h - 0.3; inner = mat('plaster_colonial'); floor = mat('wood_floor'); ceilMat = mat('chapel_ceiling', { tex: 'plaster', color: 0xfaf8f2 }); innerBay = 4.2; innerStorey = ceil;
   } else if (kind === 'dining'){
     const d = g.door; if (!d) return null;
     doors = [{ k: d.k, t: 0.5, w: 2.6, dh: 3.0 }];
     // and a second door on the far side
     const [cx, cz] = centroid(P), m = mid(P, d.k), fx = 2 * cx - m[0], fz = 2 * cz - m[1];
     const k2 = nearestEdge(P, fx, fz); if (k2 !== d.k && edgeLen(P, k2) > 4) doors.push({ k: k2, t: 0.5, w: 2.2, dh: 3.0 });
-    ceil = storey - 0.1; inner = mat('plaster_windows'); floor = mat('tile');
+    ceil = storey - 0.1; floor = mat('tile');
+    // as in the 1982 photos: green tile and the serving counter on the wall farthest from the door, a
+    // wall of windows between brick piers everywhere else, under a dark ceiling
+    const far = farEdge(P, doors), glassy = (k) => k !== far && edgeLen(P, k) > 6;
+    inner = (k) => glassy(k) ? mat('diner_glass') : mat('diner_tile');
+    const outside = wallMat; g.outer = (k) => glassy(k) ? mat('diner_ext') : outside;
+    ceilMat = mat('diner_ceiling', { tex: 'ceiling', color: 0x3a302a });
   } else {
     // a dorm: a corridor down the middle with a door at each end
     // ...unless that end is built onto the next building (Coleman and Trask touch)
@@ -42,7 +48,7 @@ export function buildInterior(B, b, info, g){
     if (doors.length < 1) return null;
     ceil = storey - 0.1; inner = mat('plaster_windows'); floor = mat('wood_floor');
   }
-  const I = shell(B, P, h, ceil, doors, wallMat, inner, floor, ceilMat, bay, storey, innerBay, innerStorey);
+  const I = shell(B, P, h, ceil, doors, g.outer || wallMat, inner, floor, ceilMat, bay, storey, innerBay, innerStorey);
   const R = rng(b.i * 31 + 7);
   if (kind === 'chapel') chapel(B, I, o, ceil, R);
   else if (kind === 'dining') dining(B, I, o, ceil, doors, P, R);
@@ -69,6 +75,16 @@ function paramOn(P, k, x, z){
   const a = P[k], c = P[(k + 1) % P.length], L2 = (c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2;
   const L = Math.sqrt(L2), t = ((x - a[0]) * (c[0] - a[0]) + (z - a[1]) * (c[1] - a[1])) / L2;
   return Math.max(1.6 / L, Math.min(1 - 1.6 / L, t));
+}
+// the longest-enough wall farthest from the main door (the dining hall's serving counter goes there)
+function farEdge(P, doors){
+  const dm = mid(P, doors[0].k); let best = -1, bd = -1;
+  for (let k = 0; k < P.length; k++){
+    if (edgeLen(P, k) < 8 || doors.some((d) => d.k === k)) continue;
+    const m = mid(P, k), d = Math.hypot(m[0] - dm[0], m[1] - dm[1]);
+    if (d > bd){ bd = d; best = k; }
+  }
+  return best;
 }
 // where the long axis of the building comes out through its walls: a door at each end
 function axisDoors(P, o){
@@ -97,23 +113,24 @@ function shell(B, P, h, ceil, doors, outer, inner, floor, ceilMat, bay, storey, 
     const a = P[k], c = P[(k + 1) % n], ia = I[k], ic = I[(k + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
     const N = outward(P, a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
     const at = (s) => [a[0] + ux * s, a[1] + uz * s], inAt = (s) => [a[0] + ux * s - N[0] * T, a[1] + uz * s - N[1] * T];
+    const om = typeof outer === 'function' ? outer(k) : outer, im = typeof inner === 'function' ? inner(k) : inner;
     const gaps = doors.filter((d) => d.k === k).map((d) => [d.t * L - d.w / 2, d.t * L + d.w / 2, d.dh]).sort((p, q) => p[0] - q[0]);
     // outside
     let s0 = 0;
     for (const [g0, g1, dh] of gaps){
-      B.wall(outer, at(s0), at(g0), 0, h, N, bay, storey, u + s0);
-      B.wall(outer, at(g0), at(g1), dh, h, N, bay, storey, u + g0);
+      B.wall(om, at(s0), at(g0), 0, h, N, bay, storey, u + s0);
+      B.wall(om, at(g0), at(g1), dh, h, N, bay, storey, u + g0);
       markLine(at(s0), at(g0), BLOCK);
       s0 = g1;
     }
-    B.wall(outer, at(s0), c, 0, h, N, bay, storey, u + s0); markLine(at(s0), c, BLOCK);
+    B.wall(om, at(s0), c, 0, h, N, bay, storey, u + s0); markLine(at(s0), c, BLOCK);
     // inside (the inner edge runs from ia to ic, parallel to the outer one)
     const NI = [-N[0], -N[1]];
     let p0 = ia;
     for (const [g0, g1, dh] of gaps){
       const q0 = inAt(g0), q1 = inAt(g1);
-      B.wall(inner, q0, p0, FLOOR_Y, ceil, NI, innerBay, innerStorey);
-      B.wall(inner, q1, q0, dh, ceil, NI, innerBay, innerStorey);
+      B.wall(im, q0, p0, FLOOR_Y, ceil, NI, innerBay, innerStorey);
+      B.wall(im, q1, q0, dh, ceil, NI, innerBay, innerStorey);
       markLine(p0, q0, BLOCK);
       // the jambs and the top of the doorway
       const jamb = mat('jamb', { color: 0xe8e2d6 });
@@ -124,7 +141,7 @@ function shell(B, P, h, ceil, doors, outer, inner, floor, ceilMat, bay, storey, 
       B.box(mat('step', { color: 0xb0aaa0 }), tc[0] - N[0] * T / 2, FLOOR_Y / 2, tc[1] - N[1] * T / 2, g1 - g0, FLOOR_Y, T + 0.02, Math.atan2(N[0], N[1]), 1);
       p0 = q1;
     }
-    B.wall(inner, ic, p0, FLOOR_Y, ceil, NI, innerBay, innerStorey); markLine(p0, ic, BLOCK);
+    B.wall(im, ic, p0, FLOOR_Y, ceil, NI, innerBay, innerStorey); markLine(p0, ic, BLOCK);
     u += L;
   }
   B.flat(floor, I, FLOOR_Y, 1 / 2);
@@ -262,33 +279,31 @@ function chapel(B, I, o, ceil, R){
   const c = Math.cos(yaw), sn = Math.sin(yaw), hw = 3.2;
   const P = (dx, y) => [wx + dx * c, y, wz - dx * sn];
   B.quad(symbolsMat, P(-hw, 2.6), P(hw, 2.6), P(hw, 5.8), P(-hw, 5.8), [0, 0], [1, 0], [1, 1], [0, 1], [sn, 0, c]);
-  // hanging lights
+  // brass chandeliers with candle lamps (lit chandeliers show through the windows in the 1982 photos)
+  const brass = mat('brass', { color: 0xc8a050, metalness: 0.7, roughness: 0.3 }), candle = mat('candle', { color: 0xfff6e0, emissive: 0xffd890, emissiveIntensity: 1.4 });
   for (let d = 6; d < len - 4; d += 7){
-    const [x, z] = W_(o, S(d), 0);
-    B.cyl(mat('chain', { color: 0x2a2a2a }), x, ceil - 2.2, z, 0.02, 0.02, 2.2, 4, false);
-    B.cyl(mat('lantern', { color: 0xfff2d0, emissive: 0xffd890, emissiveIntensity: 1.2 }), x, ceil - 2.9, z, 0.35, 0.35, 0.7, 8);
+    const [x, z] = W_(o, S(d), 0), y = ceil - 3.2;
+    B.cyl(mat('chain', { color: 0x2a2a2a }), x, y + 0.6, z, 0.02, 0.02, ceil - y - 0.6, 4, false);
+    B.cyl(brass, x, y - 0.3, z, 0.06, 0.12, 0.9, 8);
+    B.cyl(brass, x, y, z, 0.75, 0.75, 0.05, 16);
+    for (let i = 0; i < 8; i++){ const a = i / 8 * Math.PI * 2; B.cyl(candle, x + Math.cos(a) * 0.7, y + 0.05, z + Math.sin(a) * 0.7, 0.04, 0.04, 0.22, 5); }
   }
   void R;
 }
 
 // ---------- the dining hall ----------
-let menuMat = null;
+let menuMat = null, bannerMat = null;
 function dining(B, I, o, ceil, doors, P, R){
   // the serving counter along the wall farthest from the main door
-  const d0 = doors[0], dm = mid(P, d0.k);
+  const fk = farEdge(P, doors);
   let best = null;
-  for (let k = 0; k < I.length; k++){
-    const a = I[k], c = I[(k + 1) % I.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 8) continue;
-    const m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], d = Math.hypot(m[0] - dm[0], m[1] - dm[1]);
-    if (doors.some((dd) => dd.k === k)) continue;
-    if (!best || d > best.d) best = { k, a, c, L, m, d };
-  }
+  if (fk >= 0){ const a = I[fk], c = I[(fk + 1) % I.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); best = { k: fk, a, c, L, m: [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2] }; }
   const counter = [];
   if (best){
     const { a, c, L, m } = best, ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, n = outward(I, a, c);
     const len = Math.min(L - 3, 14), yaw = Math.atan2(n[0], n[1]);
     const cx = m[0] - n[0] * 2.2, cz = m[1] - n[1] * 2.2;
-    B.box(mat('counter', { color: 0x9a7a5a }), cx, FLOOR_Y + 0.5, cz, len, 1.0, 0.8, yaw, 1);
+    B.box(mat('counter_tile', { color: 0xf0eee6, tex: 'tile' }), cx, FLOOR_Y + 0.5, cz, len, 1.0, 0.8, yaw, 1);
     B.box(mat('steel', { color: 0xc8ccd0, metalness: 0.6, roughness: 0.35 }), cx, FLOOR_Y + 1.02, cz, len, 0.04, 0.85, yaw, 1);
     B.box(mat('glass', { color: 0xddeeff, transparent: true, opacity: 0.35, roughness: 0.1 }), cx - n[0] * 0.15, FLOOR_Y + 1.4, cz - n[1] * 0.15, len, 0.5, 0.02, yaw, 1);
     const foods = [0xd8a040, 0x5a8a3a, 0xc84a2a, 0xe8d8a0, 0x8a5a2a];
@@ -302,7 +317,7 @@ function dining(B, I, o, ceil, doors, P, R){
     if (!menuMat){
       const tc = textCanvas(1024, 256), g = tc.ctx;
       g.fillStyle = '#1e3a2a'; g.fillRect(0, 0, 1024, 256); g.strokeStyle = '#d8c070'; g.lineWidth = 8; g.strokeRect(8, 8, 1008, 240);
-      g.fillStyle = '#fff'; g.font = 'bold 84px Georgia, serif'; g.textAlign = 'center'; g.fillText('DINING HALL', 512, 120);
+      g.fillStyle = '#fff'; g.font = 'bold 84px Arial, sans-serif'; g.textAlign = 'center'; g.fillText('DINING HALL', 512, 120);
       g.font = '36px Georgia, serif'; g.fillStyle = '#e8dcb0'; g.fillText('Breakfast · Lunch · Dinner', 512, 200);
       tc.tex.needsUpdate = true; menuMat = new THREE.MeshStandardMaterial({ map: tc.tex, roughness: 0.7, emissive: 0x222222 });
     }
@@ -310,8 +325,10 @@ function dining(B, I, o, ceil, doors, P, R){
     const Q = (dx, y) => [wx + dx * c2, y, wz - dx * s2];
     B.quad(menuMat, Q(-3, 2.2), Q(3, 2.2), Q(3, 3.7), Q(-3, 3.7), [0, 0], [1, 0], [1, 1], [0, 1], [-n[0], 0, -n[1]]);
   }
-  // long tables with chairs, in rows
-  const table = mat('table', { color: 0xe8d0b0, tex: 'wood_floor' }), chair = mat('chair_wood', { color: 0x9a6a40 });
+  // white tables on chrome legs and orange plastic chairs, red trays and amber tumblers (1982)
+  const table = mat('diner_table', { color: 0xf2f0ea, roughness: 0.4 }), steel = mat('steel', { color: 0xc8ccd0, metalness: 0.6, roughness: 0.35 });
+  const chair = mat('diner_chair', { color: 0xd8601e, roughness: 0.45 }), tray = mat('diner_tray', { color: 0xb03a2a, roughness: 0.5 });
+  const tumbler = mat('tumbler', { color: 0xc07a20, roughness: 0.15, transparent: true, opacity: 0.85 });
   const door = doors.map((d) => { const a = P[d.k], c = P[(d.k + 1) % P.length]; return [a[0] + (c[0] - a[0]) * d.t, a[1] + (c[1] - a[1]) * d.t]; });
   for (let s = -o.L + 2.5; s <= o.L - 2; s += 4.4){
     for (let t = -o.W + 2.6; t <= o.W - 2.2; t += 3.6){
@@ -319,19 +336,47 @@ function dining(B, I, o, ceil, doors, P, R){
       if (!fits(I, x, z, 2.2)) continue;
       if (counter.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 3.6)) continue;
       if (door.some(([dx, dz]) => Math.hypot(dx - x, dz - z) < 4.5)) continue;
-      boxST(B, table, o, s, t, FLOOR_Y + 0.72, 2.6, 0.95, 0.05);
-      for (const e of [-1.15, 1.15]) for (const f of [-0.38, 0.38]) boxST(B, table, o, s + e, t + f, FLOOR_Y, 0.06, 0.06, 0.72);
-      for (const e of [-0.9, 0, 0.9]) for (const side of [-1, 1]){
-        boxST(B, chair, o, s + e, t + side * 0.75, FLOOR_Y + 0.42, 0.42, 0.42, 0.05);
-        boxST(B, chair, o, s + e, t + side * 0.95, FLOOR_Y + 0.42, 0.42, 0.04, 0.45);
-        boxST(B, chair, o, s + e, t + side * 0.75, FLOOR_Y, 0.05, 0.05, 0.42);
+      boxST(B, table, o, s, t, FLOOR_Y + 0.71, 2.4, 0.9, 0.04);
+      for (const e of [-0.9, 0.9]){ boxST(B, steel, o, s + e, t, FLOOR_Y, 0.06, 0.06, 0.71); boxST(B, steel, o, s + e, t, FLOOR_Y, 0.05, 0.7, 0.03); }
+      for (const e of [-0.8, 0, 0.8]) for (const side of [-1, 1]){
+        boxST(B, chair, o, s + e, t + side * 0.72, FLOOR_Y + 0.44, 0.44, 0.42, 0.04);
+        boxST(B, chair, o, s + e, t + side * 0.94, FLOOR_Y + 0.5, 0.44, 0.04, 0.42);
+        boxST(B, steel, o, s + e, t + side * 0.72, FLOOR_Y, 0.04, 0.04, 0.44);
+      }
+      // a tray or two, and their glasses
+      for (const e of [-0.5, 0.7]){
+        if (R() < 0.35) continue;
+        const side = R() < 0.5 ? -1 : 1;
+        boxST(B, tray, o, s + e, t + side * 0.2, FLOOR_Y + 0.75, 0.45, 0.34, 0.02);
+        const [gx, gz] = W_(o, s + e + 0.12, t + side * 0.28);
+        B.cyl(tumbler, gx, FLOOR_Y + 0.77, gz, 0.035, 0.03, 0.12, 6);
       }
       markDisc(x, z, 0.5, BLOCK);
     }
   }
-  // lights
-  for (let s = -o.L + 3; s < o.L - 2; s += 5) for (let t = -o.W + 3; t < o.W - 2; t += 5){
-    const [x, z] = W_(o, s, t); if (fits(I, x, z, 1)) B.box(mat('ceiling_light', { color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 1 }), x, ceil - 0.03, z, 1.2, 0.05, 0.6, Math.atan2(-o.uz, o.ux), 1);
+  // big white globe lamps hanging from the dark ceiling, at a few heights
+  const globe = mat('globe', { color: 0xdce8dc, emissive: 0xe8f4e0, emissiveIntensity: 0.32, roughness: 0.5 }), rod = mat('chain', { color: 0x2a2a2a });
+  const ball = new THREE.SphereGeometry(0.45, 14, 10);
+  for (let s = -o.L + 2.5; s < o.L - 2; s += 3.6) for (let t = -o.W + 2.5; t < o.W - 2; t += 3.6){
+    const [x, z] = W_(o, s, t); if (!fits(I, x, z, 0.8)) continue;
+    const y = ceil - 0.85 - R() * 0.45;
+    B.cyl(rod, x, y + 0.45, z, 0.015, 0.015, ceil - y - 0.45, 4, false);
+    B.geo(globe, ball, x, y, z);
+  }
+  ball.dispose();
+  // banners with a bold 1970s pattern, hanging from the ceiling
+  if (!bannerMat){
+    const tc = textCanvas(128, 256), g = tc.ctx;
+    g.fillStyle = '#c8701e'; g.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 4; i++){ g.fillStyle = '#5a3218'; g.beginPath(); g.ellipse(64, 34 + i * 62, 50, 28, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#e8c040'; g.beginPath(); g.ellipse(64, 34 + i * 62, 32, 16, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#5a3218'; g.beginPath(); g.ellipse(64, 34 + i * 62, 14, 7, 0, 0, Math.PI * 2); g.fill(); }
+    tc.tex.needsUpdate = true; bannerMat = new THREE.MeshStandardMaterial({ map: tc.tex, roughness: 0.9 });
+  }
+  for (const f of [-0.6, -0.2, 0.2, 0.6]){
+    const [x, z] = W_(o, f * o.L, 0); if (!fits(I, x, z, 1)) continue;
+    const yaw = Math.atan2(-o.uz, o.ux), c = Math.cos(yaw), sn = Math.sin(yaw), hw = 0.6, y0 = ceil - 2.2, y1 = ceil - 0.05;
+    const Q = (dx, y, dz) => [x + dx * c + dz * sn, y, z - dx * sn + dz * c];
+    B.quad(bannerMat, Q(-hw, y0, 0.01), Q(hw, y0, 0.01), Q(hw, y1, 0.01), Q(-hw, y1, 0.01), [0, 0], [1, 0], [1, 1], [0, 1], [sn, 0, c]);
+    B.quad(bannerMat, Q(hw, y0, -0.01), Q(-hw, y0, -0.01), Q(-hw, y1, -0.01), Q(hw, y1, -0.01), [0, 0], [1, 0], [1, 1], [0, 1], [-sn, 0, -c]);
   }
   void R;
 }

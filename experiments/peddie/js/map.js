@@ -1,7 +1,7 @@
 // The map: drawn once from the same data as the town (water, fields, roads, buildings, names), then
 // copied into the Map panel with a "you are here" arrow.
 import { BUILDINGS, ROADS, AREAS } from './campus-data.js';
-import { places } from './world.js';
+import { places, builtBy } from './world.js';
 
 export const MAP = { x0: -480, x1: 560, z0: -720, z1: 540 };
 let base = null;
@@ -21,7 +21,7 @@ function render(W, H){
     else { g.strokeStyle = path ? '#b8a890' : '#ffffff'; g.lineWidth = Math.max(1, r.w * W / (MAP.x1 - MAP.x0)); }
     g.beginPath(); for (let i = 0; i < r.p.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, X(r.p[i]), Z(r.p[i + 1])); g.stroke();
   }
-  for (const b of BUILDINGS){ g.fillStyle = b.n ? '#a8584a' : '#9a948a'; poly(b.p); g.fill(); }
+  for (const b of BUILDINGS){ if (b.n && !builtBy(b.n)) continue; g.fillStyle = b.n ? '#a8584a' : '#9a948a'; poly(b.p); g.fill(); }
   g.fillStyle = '#2a2018'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const fs = Math.max(10, W / 80);
   for (const p of places){
