@@ -17,8 +17,10 @@ import { loc, signName } from './locations.js';
 // sizes for each look (set when a building is made; only one exists at a time)
 const LOOKS = {
   train: { hw: 1.4, ceil: 2.45, doorH: 2.05, gap: 0.9, door: [-0.5, 0.5], sideDoor: [0.62, 1.35], win: 'rect' },
-  manor: { hw: 1.9, ceil: 3.0, doorH: 2.3, gap: 0.3, door: [-0.6, 0.6], sideDoor: [0.75, 1.65], win: 'tall' },
-  ship: { hw: 1.6, ceil: 2.4, doorH: 2.0, gap: 0.5, door: [-0.5, 0.5], sideDoor: [0.7, 1.45], win: 'port' },
+  // (1.5: the house and the ship have wide rooms, not carriage-wide corridors: at 3.8 m and 3.2 m across
+  // they still looked like the train)
+  manor: { hw: 4.5, ceil: 3.7, doorH: 2.7, gap: 0.3, door: [-0.9, 0.9], sideDoor: [1.0, 2.2], win: 'tall', light: 14 },
+  ship: { hw: 2.4, ceil: 2.45, doorH: 2.0, gap: 0.5, door: [-0.5, 0.5], sideDoor: [0.9, 1.7], win: 'port' },
 };
 export let HW = 1.4;            // half the inside width
 export let CEIL = 2.45;         // ceiling height
@@ -278,7 +280,14 @@ export class Train {
     const B = this.B;
     // (the brass rim hangs 1.2 cm below the ceiling, the glowing glass below that: nothing flush)
     if (kind === 'ceiling'){ B.box(x - 0.22, y - 0.012, z - 0.22, x + 0.22, y, z + 0.22, this.M.brass, 1, 'lamp-rim'); B.box(x - 0.18, y - 0.07, z - 0.18, x + 0.18, y - 0.024, z + 0.18, this.M.lamp, 1, 'lamp'); }
-    else { const g = new THREE.SphereGeometry(0.07, 10, 8); g.translate(x, y, z); B.add(g, this.M.lamp); }
+    else if (kind === 'chandelier'){
+      // a brass rod, a ring and a circle of glowing candle bulbs, hanging well below the high ceiling
+      const rod = new THREE.CylinderGeometry(0.012, 0.012, 0.7, 6); rod.translate(x, y - 0.35, z); B.add(rod, this.M.brass);
+      const ring = new THREE.TorusGeometry(0.42, 0.02, 6, 24); ring.rotateX(Math.PI / 2); ring.translate(x, y - 0.72, z); B.add(ring, this.M.brass);
+      const hub = new THREE.SphereGeometry(0.09, 10, 8); hub.translate(x, y - 0.74, z); B.add(hub, this.M.brass);
+      for (let k = 0; k < 8; k++){ const a = k / 8 * Math.PI * 2, bx = x + Math.cos(a) * 0.42, bz = z + Math.sin(a) * 0.42; const b = new THREE.SphereGeometry(0.045, 8, 6); b.scale(1, 1.4, 1); b.translate(bx, y - 0.65, bz); B.add(b, this.M.lamp); }
+      this.lamps.push(V(x, y - 0.8, z)); return;
+    } else { const g = new THREE.SphereGeometry(0.07, 10, 8); g.translate(x, y, z); B.add(g, this.M.lamp); }
     this.lamps.push(V(x, y - 0.15, z));
   }
   // a side wall from z0 to z1 at side s (-1 left, +1 right) with windows [{ z0, z1 }] between ya and yb
@@ -337,7 +346,8 @@ export class Train {
   shell(C){
     const B = this.B, M = this.M;
     B.box(-HW - T, -0.12, C.z0, HW + T, 0, C.z1, M.floors[C.id], 1, 'floor');
-    B.box(-HW - T, CEIL, C.z0, HW + T, CEIL + 0.1, C.z1, M.ceiling, 1, 'ceiling');
+    if (this.look === 'manor' && C.id === 'observation') this.glassRoof(C);
+    else B.box(-HW - T, CEIL, C.z0, HW + T, CEIL + 0.1, C.z1, M.ceiling, 1, 'ceiling');
     this.endWall(C.z0, 1, C.i > 0 ? C.door : this.K.door, C.i === 0);
     this.endWall(C.z1, -1, C.door, false);
     // the room's name over each end door, on the inside
@@ -345,7 +355,9 @@ export class Train {
     this.sign(name, sx, DOOR_H + 0.2, C.z0 + 0.02, 0, sw, 0.2);
     this.sign(name, sx, DOOR_H + 0.2, C.z1 - 0.02, Math.PI, sw, 0.2);
     // ceiling lamps (a chandelier-ish double row in the manor's wider rooms)
-    for (let z = C.z0 + 2.2; z < C.z1 - 1; z += 3.6) this.lamp(C.id === 'sleeper' ? (this.K.sideDoor[0] + HW) / 2 : 0, CEIL, z);
+    const chand = this.look === 'manor' && (C.id === 'dining' || C.id === 'lounge');
+    const xs = C.id === 'sleeper' ? [(this.K.sideDoor[0] + HW) / 2] : this.look === 'manor' && !chand ? [-HW / 2, HW / 2] : [0];
+    if (!(this.look === 'manor' && C.id === 'observation')) for (let z = C.z0 + 2.2; z < C.z1 - 1; z += 3.6) for (const x of xs) this.lamp(x, CEIL, z, chand ? 'chandelier' : 'ceiling');
   }
   gangway(a, b, z0, z1){
     const B = this.B, M = this.M;
@@ -431,10 +443,20 @@ export class Train {
     // an icebox
     B.box(HW - 0.7, 0, z0 + 0.4, HW, 1.6, z0 + 1.2, M.white, 1, 'icebox'); this.wall(HW - 0.7, z0 + 0.4, HW, z0 + 1.2, true);
     this.lamp(0, CEIL, z0 + 3.5); this.lamp(0, CEIL, z0 + 7.5);
+    if (this.look === 'manor'){
+      // a big scrubbed kitchen table, a dresser of plates on the right
+      B.box(1.2, 0.8, z0 + 3.0, 2.2, 0.86, z0 + 6.6, mat('pine', { color: 0xc8a878, rough: 0.8 }), 1, 'kitchen-table');
+      for (const x of [1.25, 2.1]) for (const z of [z0 + 3.1, z0 + 6.45]) B.box(x, 0, z, x + 0.06, 0.8, z + 0.06, M.woodDark, 1, 'table-leg');
+      this.wall(1.2, z0 + 3.0, 2.2, z0 + 6.6, false);
+      B.box(HW - 0.45, 0, z0 + 7.2, HW, 2.2, z0 + 8.8, M.woodDark, 1, 'dresser'); this.wall(HW - 0.45, z0 + 7.2, HW, z0 + 8.8, true);
+      for (let k = 0; k < 6; k++){ const pl = new THREE.CylinderGeometry(0.13, 0.13, 0.02, 16); pl.rotateZ(Math.PI / 2); pl.translate(HW - 0.47, 1.5 + (k % 2) * 0.4, z0 + 7.5 + Math.floor(k / 2) * 0.5); B.add(pl, M.white); }
+    }
     this.spot('kitchen', 0.2, z0 + 5.2, Math.PI); this.spot('kitchen', 0.25, z0 + 4.2, 0); this.spot('kitchen', -0.3, z0 + 3.0, -Math.PI / 2);
     this.sceneSpot('kitchen', { body: { x: 0.25, z: z0 + 5.5, yaw: 0.1 }, weapon: { x: 0.85, z: z0 + 4.7 }, puddle: { x: 0.05, z: z0 + 6.6 } });
   }
   dining(C){
+    if (this.look === 'manor') return this.diningRoom(C);
+    if (this.look === 'ship') return this.diningSaloon(C);
     const B = this.B, M = this.M, z0 = C.z0, z1 = C.z1;
     const wins = this.windows(z0 + 0.8, z1 - 2.6, 1.1, 1.1);
     this.sideWall(-1, z0, z1, wins); this.sideWall(1, z0, z1, wins);
@@ -474,13 +496,136 @@ export class Train {
     this.spot('conductor', 0.6, bz - 0.7, Math.PI);
     this.playerStart = { x: 0, z: T0.z - 1.1, yaw: 0 };
   }
+  // a high-backed dining chair at (x, z), facing +x (s = 1) or -x (s = -1)
+  chair(x, z, s, cloth){
+    const B = this.B, M = this.M;
+    B.box(x - 0.22, 0.44, z - 0.22, x + 0.22, 0.5, z + 0.22, cloth, 1, 'chair');
+    const bx = x - s * 0.22;
+    B.box(Math.min(bx, bx - s * 0.06), 0.5, z - 0.22, Math.max(bx, bx - s * 0.06), 1.25, z + 0.22, M.woodDark, 1, 'chair-back');
+    for (const dx of [-0.18, 0.15]) for (const dz of [-0.18, 0.15]) B.box(x + dx, 0, z + dz, x + dx + 0.04, 0.44, z + dz + 0.04, M.woodDark, 1, 'chair-leg');
+  }
+  // the manor's dining room: one long table down the middle under chandeliers, a sideboard, portraits
+  diningRoom(C){
+    const B = this.B, M = this.M, z0 = C.z0, z1 = C.z1;
+    this.sideWall(-1, z0, z1, []);
+    this.sideWall(1, z0, z1, this.windows(z0 + 0.8, z1 - 0.8, 1.1, 1.1));
+    this.paintings(-1, z0, z1, 3);
+    const ta = z0 + 2.4, tb = z1 - 3.6;
+    B.box(-0.65, 0.74, ta, 0.65, 0.78, tb, M.woodDark, 1, 'table');
+    B.box(-0.62, 0.78, ta + 0.1, 0.62, 0.79, tb - 0.1, M.cloth, 1, 'runner');
+    for (const z of [ta + 0.3, tb - 0.35]) for (const x of [-0.5, 0.45]) B.box(x, 0, z, x + 0.05, 0.74, z + 0.05, M.woodDark, 1, 'table-leg');
+    this.wall(-0.65, ta, 0.65, tb, false);
+    const zs = []; for (let z = ta + 0.7; z < tb - 0.4; z += 0.95) zs.push(z);
+    for (const z of zs){
+      for (const s of [-1, 1]){
+        this.chair(s * 1.0, z, -s, M.velvet); this.wall(s * 1.0 - 0.25, z - 0.25, s * 1.0 + 0.25, z + 0.25, false);
+        const pl = new THREE.CylinderGeometry(0.12, 0.1, 0.015, 16); pl.translate(s * 0.4, 0.8, z); B.add(pl, M.white);
+      }
+    }
+    // candlesticks down the middle of the table
+    for (const z of [ta + 2.2, (ta + tb) / 2, tb - 2.2]){ const c = new THREE.CylinderGeometry(0.03, 0.06, 0.3, 10); c.translate(0, 0.94, z); B.add(c, M.brass); const f = new THREE.SphereGeometry(0.025, 8, 6); f.scale(1, 1.6, 1); f.translate(0, 1.13, z); B.add(f, M.lamp); this.lamps.push(V(0, 1.2, z)); }
+    // a big rug under the table, palms in the corners, a pair of armchairs and a round table by the windows
+    B.box(-2.2, 0, ta - 1.0, 2.2, 0.012, tb + 1.0, mat('rugRed', { color: 0x6a2420, rough: 1 }), 1, 'rug');
+    for (const [x, z] of [[-HW + 0.6, z0 + 0.8], [HW - 0.6, z0 + 0.8], [HW - 0.6, z1 - 0.8], [-HW + 0.6, z1 - 0.8]]){ const p = new THREE.CylinderGeometry(0.28, 0.22, 0.55, 12); p.translate(x, 0.275, z); B.add(p, mat('terracottaPot', { color: 0x9a5030, rough: 0.9 })); const l = new THREE.SphereGeometry(0.55, 10, 8); l.scale(1, 1.6, 1); l.translate(x, 1.3, z); B.add(l, M.plant); this.wall(x - 0.35, z - 0.35, x + 0.35, z + 0.35, false); }
+    this.armchair(HW - 0.7, z0 + 4.2, 1); this.armchair(HW - 0.7, z0 + 6.0, 1);
+    const rt = new THREE.CylinderGeometry(0.4, 0.4, 0.04, 20); rt.translate(HW - 0.8, 0.7, z0 + 5.1); B.add(rt, M.woodDark); const rl = new THREE.CylinderGeometry(0.04, 0.07, 0.7, 8); rl.translate(HW - 0.8, 0.35, z0 + 5.1); B.add(rl, M.woodDark); this.wall(HW - 1.2, z0 + 4.7, HW - 0.4, z0 + 5.5, false);
+    this.tableLamp(HW - 0.8, 0.72, z0 + 5.1);
+    B.box(-HW, 0, z0 + 2.0, -HW + 0.55, 0.95, z0 + 4.4, M.woodDark, 1, 'sideboard'); this.wall(-HW, z0 + 2.0, -HW + 0.55, z0 + 4.4, false);
+    // a sideboard with decanters on the left wall at the far end, where the butler stands
+    const sz = z1 - 3.0;
+    B.box(-HW, 0, sz - 1.2, -HW + 0.55, 0.95, sz + 1.2, M.woodDark, 1, 'sideboard'); this.wall(-HW, sz - 1.2, -HW + 0.55, sz + 1.2, false);
+    for (let k = 0; k < 5; k++){ const b = new THREE.CylinderGeometry(0.05, 0.07, 0.26, 10); b.translate(-HW + 0.28, 1.08, sz - 0.8 + k * 0.4); B.add(b, k % 2 ? mat('bottleGreen', { color: 0x1a4a2a, rough: 0.1 }) : mat('bottleBrown', { color: 0x5a2a0a, rough: 0.1 })); }
+    // the Coke, at your place at the table
+    const cz = zs[3];
+    this.tables = [{ x: 0.3, z: cz, s: 1 }];
+    this.cokePos = V(0.42, 0.79, cz + 0.12);
+    this.group.add(cokeBottle(this.cokePos));
+    this.item('coke', 'A bottle of Coke', V(this.cokePos.x, 0.9, this.cokePos.z), 0.14, 'An ice-cold bottle of Coke, half drunk. Lots of people had some at dinner.');
+    this.spot('dining', 1.45, cz - 0.5, -Math.PI / 2);
+    this.spot('conductor', -HW + 1.1, sz, Math.PI / 2);
+    this.playerStart = { x: 1.5, z: cz - 1.4, yaw: 0 };
+  }
+  // the ship's dining saloon: round tables for four, in two rows
+  diningSaloon(C){
+    const B = this.B, M = this.M, z0 = C.z0, z1 = C.z1;
+    const wins = this.windows(z0 + 0.8, z1 - 2.6, 1.1, 1.1);
+    this.sideWall(-1, z0, z1, wins); this.sideWall(1, z0, z1, wins);
+    this.tables = [];
+    for (let z = z0 + 2.0; z < z1 - 3.4; z += 2.6){
+      for (const s of [-1, 1]){
+        const x = s * 1.4;
+        const top = new THREE.CylinderGeometry(0.5, 0.5, 0.04, 24); top.translate(x, 0.76, z); B.add(top, M.cloth);
+        const leg = new THREE.CylinderGeometry(0.05, 0.2, 0.74, 10); leg.translate(x, 0.37, z); B.add(leg, M.brass);
+        this.chair(x - 0.75, z, 1, M.velvet); this.chair(x + 0.75, z, -1, M.velvet);
+        this.wall(x - 1.0, z - 0.5, x + 1.0, z + 0.5, false);
+        this.tableLamp(x + 0.15, 0.78, z + 0.22);
+        this.tables.push({ x, z, s });
+      }
+    }
+    // the bar at the back
+    const bz = z1 - 2.2;
+    B.box(-HW, 0, bz, 0.2, 1.05, bz + 0.5, M.woodDark, 1, 'bar'); B.box(-HW, 1.05, bz - 0.04, 0.24, 1.09, bz + 0.54, M.brass, 1, 'bar-top');
+    this.wall(-HW, bz, 0.24, bz + 0.5, false);
+    for (let k = 0; k < 9; k++){ const b = new THREE.CylinderGeometry(0.04, 0.045, 0.3, 8); b.translate(-HW + 0.2 + k * 0.16, 1.55, z1 - 0.25); B.add(b, k % 2 ? mat('bottleGreen', { color: 0x1a4a2a, rough: 0.1 }) : mat('bottleBrown', { color: 0x5a2a0a, rough: 0.1 })); }
+    B.box(-HW, 1.38, z1 - 0.4, 0.2, 1.4, z1 - 0.1, M.woodDark, 1, 'bar-shelf');
+    const T0 = this.tables[2];
+    this.cokePos = V(T0.x - T0.s * 0.2, 0.78, T0.z - 0.15);
+    this.group.add(cokeBottle(this.cokePos));
+    this.item('coke', 'A bottle of Coke', V(this.cokePos.x, 0.9, this.cokePos.z), 0.14, 'An ice-cold bottle of Coke, half drunk. Lots of people had some at dinner.');
+    this.spot('dining', T0.x, T0.z - 0.85, 0);
+    this.spot('conductor', 0.6, bz - 0.7, Math.PI);
+    this.playerStart = { x: 0, z: T0.z - 1.1, yaw: 0 };
+  }
+  // an armchair against the wall on side s, facing into the room
+  armchair(x, z, s){
+    const B = this.B, M = this.M;
+    B.box(x - 0.38, 0.2, z - 0.38, x + 0.38, 0.45, z + 0.38, M.greenVelvet, 1, 'armchair');
+    B.box(s > 0 ? x + 0.25 : x - 0.38, 0.45, z - 0.38, s > 0 ? x + 0.38 : x - 0.25, 1.0, z + 0.38, M.greenVelvet, 1, 'armchair-back');
+    for (const dz of [-0.38, 0.3]) B.box(x - 0.3, 0.45, z + dz, x + 0.3, 0.65, z + dz + 0.08, M.greenVelvet, 1, 'armchair-arm');
+    B.box(x - 0.36, 0, z - 0.36, x + 0.36, 0.2, z + 0.36, M.woodDark, 1, 'armchair-base');
+    this.wall(x - 0.4, z - 0.4, x + 0.4, z + 0.4, false);
+  }
+  // framed paintings along a windowless wall (side s), 1 cm proud of it
+  paintings(s, z0, z1, n){
+    const B = this.B, M = this.M, cols = [0x3a4a2a, 0x5a3a20, 0x2a3a5a, 0x6a4a3a, 0x4a2a2a];
+    const x = s * HW, d = -s;
+    for (let k = 0; k < n; k++){
+      const zc = z0 + (k + 0.5) * (z1 - z0) / n, w = 0.9 + (k % 2) * 0.4, h = 1.1 - (k % 2) * 0.25, yc = 1.85;
+      const xa = x + d * 0.01, xb = x + d * 0.06, xc = x + d * 0.07;
+      B.box(Math.min(xa, xb), yc - h / 2 - 0.08, zc - w / 2 - 0.08, Math.max(xa, xb), yc + h / 2 + 0.08, zc + w / 2 + 0.08, mat('giltFrame', { color: 0xb08a3a, rough: 0.4, metal: 0.6 }), 1, 'frame');
+      B.box(Math.min(xb, xc), yc - h / 2, zc - w / 2, Math.max(xb, xc), yc + h / 2, zc + w / 2, mat('painting' + (k % 5), { color: cols[k % 5], rough: 0.9 }), 1, 'painting');
+    }
+  }
+  // the conservatory's glass roof: white glazing bars over glass
+  glassRoof(C){
+    const B = this.B, M = this.M;
+    const gl = new THREE.PlaneGeometry(2 * HW + 2 * T, C.z1 - C.z0); gl.rotateX(Math.PI / 2); gl.translate(0, CEIL + 0.05, (C.z0 + C.z1) / 2); B.add(gl, M.glass);
+    const white = mat('whitePaint', { color: 0xece6d8, rough: 0.6 });
+    for (let z = C.z0; z <= C.z1 + 0.01; z += (C.z1 - C.z0) / 8) B.box(-HW - T, CEIL - 0.08, Math.min(z, C.z1 - 0.06), HW + T, CEIL, Math.min(z + 0.06, C.z1), white, 1, 'glazing-bar');
+    for (const x of [-HW, -HW / 2, 0, HW / 2, HW - 0.06]) B.box(x, CEIL - 0.12, C.z0, x + 0.06, CEIL - 0.08, C.z1, white, 1, 'glazing-bar');
+  }
   lounge(C){
     const B = this.B, M = this.M, z0 = C.z0, z1 = C.z1;
     const wins = this.windows(z0 + 0.6, z1 - 0.6, 1.3, 0.7);
     // (the manor's fireplace takes the place of a window on the right)
-    const fz = z0 + 8.0, fireZ = [fz - 0.2, fz + 1.8];
-    this.sideWall(-1, z0, z1, wins); this.sideWall(1, z0, z1, this.look === 'manor' ? wins.filter((w) => w.z1 < fireZ[0] || w.z0 > fireZ[1]) : wins);
-    if (this.look === 'manor') this.fireplace(fz);
+    const fz = z0 + 8.0, fireZ = [fz - 0.6, fz + 2.2];
+    this.sideWall(-1, z0, z1, this.look === 'manor' ? [] : wins); this.sideWall(1, z0, z1, this.look === 'manor' ? wins.filter((w) => w.z1 < fireZ[0] || w.z0 > fireZ[1]) : wins);
+    if (this.look === 'manor'){
+      this.fireplace(fz);
+      // portraits over the piano and beside the bookcase, a sofa facing the fire
+      this.paintings(-1, z0 + 3.6, z0 + 7.4, 1); this.paintings(-1, z0 + 9.6, z1 - 0.6, 2);
+      const sx = HW - 2.3, sa = fz - 0.3, sb = fz + 2.1;
+      B.box(sx - 0.4, 0.2, sa, sx + 0.4, 0.45, sb, M.velvet, 1, 'sofa');
+      B.box(sx - 0.4, 0.45, sa, sx - 0.22, 0.95, sb, M.velvet, 1, 'sofa-back');
+      for (const z of [sa, sb - 0.16]) B.box(sx - 0.4, 0.45, z, sx + 0.4, 0.68, z + 0.16, M.velvet, 1, 'sofa-arm');
+      B.box(sx - 0.38, 0, sa + 0.02, sx + 0.38, 0.2, sb - 0.02, M.woodDark, 1, 'sofa-base');
+      this.wall(sx - 0.42, sa, sx + 0.42, sb, false);
+      B.box(sx - 0.6, 0, sa - 1.0, HW - 0.7, 0.012, sb + 1.0, mat('rugBlue', { color: 0x2a3456, rough: 1 }), 1, 'rug');
+      this.armchair(HW - 1.4, sa - 0.6, -1); this.armchair(HW - 1.4, sb + 0.6, -1);
+      // a writing desk and a sofa against the left wall's far end
+      B.box(-HW, 0.74, z1 - 4.2, -HW + 0.8, 0.79, z1 - 2.6, M.woodDark, 1, 'desk'); for (const z of [z1 - 4.15, z1 - 2.7]) B.box(-HW + 0.7, 0, z, -HW + 0.76, 0.74, z + 0.06, M.woodDark, 1, 'desk-leg'); this.wall(-HW, z1 - 4.2, -HW + 0.8, z1 - 2.6, false);
+      this.tableLamp(-HW + 0.3, 0.79, z1 - 3.0);
+    }
     if (this.look === 'ship') this.telescopeStand(z0 + 9.0);
     // a rug in the middle (1 cm above the carpet)
     B.box(-0.9, 0, z0 + 4.5, 0.9, 0.012, z0 + 9, mat('rug', { color: 0x7a3a1a, rough: 1 }), 1, 'rug');
@@ -528,31 +673,33 @@ export class Train {
     const B = this.B, M = this.M, z0 = C.z0, z1 = C.z1;
     const CAB = 2.55, n = 7, cz0 = z0 + (C.len - CAB * n) / 2;
     const px = 0.45;          // the cabins' corridor wall
+    const cw = this.look === 'train' ? M.wood : M.wall, bedW = this.look === 'manor' ? 1.45 : this.look === 'ship' ? 0.95 : 0.75;
     this.cabins = [];
     const cwins = []; for (let k = 0; k < n; k++) cwins.push({ z0: cz0 + k * CAB + 0.7, z1: cz0 + k * CAB + 1.85 });
     this.sideWall(-1, z0, z1, cwins);
     this.sideWall(1, z0, z1, this.windows(z0 + 0.6, z1 - 0.6, 1.0, 0.8));
     // the ends of the cabin block
-    B.box(-HW, 0, z0, px + 0.1, CEIL, cz0, M.wood, 1.2, 'cabin-end'); this.wall(-HW, z0, px + 0.1, cz0);
-    B.box(-HW, 0, cz0 + n * CAB, px + 0.1, CEIL, z1, M.wood, 1.2, 'cabin-end'); this.wall(-HW, cz0 + n * CAB, px + 0.1, z1);
+    B.box(-HW, 0, z0, px + 0.1, CEIL, cz0, cw, 1.2, 'cabin-end'); this.wall(-HW, z0, px + 0.1, cz0);
+    B.box(-HW, 0, cz0 + n * CAB, px + 0.1, CEIL, z1, cw, 1.2, 'cabin-end'); this.wall(-HW, cz0 + n * CAB, px + 0.1, z1);
     for (let k = 0; k < n; k++){
       const a = cz0 + k * CAB, b = a + CAB, dz0 = a + 0.25, dz1 = a + 0.95;
       // corridor wall with a doorway
-      B.box(px, 0, a, px + 0.1, CEIL, dz0, M.wood, 1.2, 'cabin-wall');
-      B.box(px, 0, dz1, px + 0.1, CEIL, b, M.wood, 1.2, 'cabin-wall');
-      B.box(px, DOOR_H, dz0, px + 0.1, CEIL, dz1, M.wood, 1.2, 'cabin-wall');
+      B.box(px, 0, a, px + 0.1, CEIL, dz0, cw, 1.2, 'cabin-wall');
+      B.box(px, 0, dz1, px + 0.1, CEIL, b, cw, 1.2, 'cabin-wall');
+      B.box(px, DOOR_H, dz0, px + 0.1, CEIL, dz1, cw, 1.2, 'cabin-wall');
       this.wall(px, a, px + 0.1, dz0); this.wall(px, dz1, px + 0.1, b);
       // the sliding door, slid open (along the wall, 2 cm out into the corridor)
       B.box(px + 0.12, 0.02, dz1 + 0.02, px + 0.16, DOOR_H - 0.02, dz1 + 0.68, M.woodDark, 1, 'cabin-door');
       this.wall(px + 0.1, dz1, px + 0.18, dz1 + 0.7);
       // walls between cabins
-      if (k > 0){ B.box(-HW, 0, a - 0.04, px, CEIL, a + 0.04, M.wood, 1.2, 'cabin-split'); this.wall(-HW, a - 0.04, px, a + 0.04); }
+      if (k > 0){ B.box(-HW, 0, a - 0.04, px, CEIL, a + 0.04, cw, 1.2, 'cabin-split'); this.wall(-HW, a - 0.04, px, a + 0.04); }
       // bed along the outer wall, under the window
-      B.box(-HW, 0, a + 0.12, -HW + 0.75, 0.45, b - 0.12, M.woodDark, 1, 'bed');
-      B.box(-HW + 0.02, 0.45, a + 0.16, -HW + 0.73, 0.6, b - 0.16, M.bedding, 1, 'mattress');
-      B.box(-HW + 0.01, 0.6, a + 0.7, -HW + 0.74, 0.63, b - 0.17, M.blanket, 1, 'blanket');
-      B.box(-HW + 0.1, 0.6, a + 0.2, -HW + 0.65, 0.72, a + 0.6, M.bedding, 1, 'pillow');
-      this.wall(-HW, a + 0.12, -HW + 0.75, b - 0.12, false);
+      B.box(-HW, 0, a + 0.12, -HW + bedW, 0.45, b - 0.12, M.woodDark, 1, 'bed');
+      B.box(-HW + 0.02, 0.45, a + 0.16, -HW + bedW - 0.02, 0.6, b - 0.16, M.bedding, 1, 'mattress');
+      B.box(-HW + 0.01, 0.6, a + 0.7, -HW + bedW - 0.01, 0.63, b - 0.17, M.blanket, 1, 'blanket');
+      B.box(-HW + 0.1, 0.6, a + 0.2, -HW + bedW - 0.1, 0.72, a + 0.6, M.bedding, 1, 'pillow');
+      if (this.look === 'manor') for (const z of [a + 0.12, b - 0.2]) B.box(-HW + bedW - 0.08, 0, z, -HW + bedW, 1.9, z + 0.08, M.woodDark, 1, 'bedpost');
+      this.wall(-HW, a + 0.12, -HW + bedW, b - 0.12, false);
       // a suitcase
       B.box(-0.2, 0, b - 0.62, 0.3, 0.55, b - 0.42, k % 2 ? M.leather : mat('suitcaseBlue', { color: 0x2a3a5a, rough: 0.6 }), 1, 'suitcase');
       this.wall(-0.2, b - 0.62, 0.3, b - 0.42, false);
@@ -578,9 +725,18 @@ export class Train {
     const B = this.B, M = this.M, z0 = C.z0, z1 = C.z1;
     const wins = this.windows(z0 + 0.6, z1 - 0.6, 1.6, 0.35);
     const yb = this.look === 'manor' ? CEIL - 0.2 : 2.2;
+    // (the conservatory is white-painted glazing on a low brick wall, not wallpaper)
+    const papered = [M.wall, M.dado];
+    if (this.look === 'manor'){ M.wall = mat('whitePaint', { color: 0xece6d8, rough: 0.6 }); M.dado = mat('brickBed', { color: 0x8a4a34, rough: 0.95 }); }
     this.sideWall(-1, z0, z1, wins, 0.6, yb, { big: true }); this.sideWall(1, z0, z1, wins, 0.6, yb, { big: true });
+    [M.wall, M.dado] = papered;
     // benches down the middle, facing out
     for (const z of [z0 + 2.5, z0 + 6.5]){
+      if (this.look === 'manor'){
+        B.box(-0.4, 0, z, 0.4, 0.55, z + 2.6, mat('brickBed', { color: 0x8a4a34, rough: 0.95 }), 1, 'plant-bed');
+        for (let k = 0; k < 4; k++){ const l = new THREE.SphereGeometry(0.32, 10, 8); l.scale(1, 1.3, 1); l.translate((k % 2 ? 0.12 : -0.12), 0.85, z + 0.35 + k * 0.63); B.add(l, M.plant); }
+        this.wall(-0.42, z, 0.42, z + 2.6, false); continue;
+      }
       B.box(-0.3, 0, z, 0.3, 0.42, z + 2.6, M.woodDark, 1, 'bench');
       B.box(-0.34, 0.42, z, 0.34, 0.5, z + 2.6, M.velvet, 1, 'bench-seat');
       B.box(-0.05, 0.5, z, 0.05, 1.0, z + 2.6, M.velvet, 1, 'bench-back');
@@ -690,14 +846,14 @@ export class Train {
     this.hemi = new THREE.HemisphereLight(0xffe8c8, 0x302018, 0.55); this.scene.add(this.hemi);
     this.moon = new THREE.DirectionalLight(0x8aa0d0, 0.35); this.moon.position.set(-40, 60, 20); this.scene.add(this.moon);
     this.pool = [];
-    for (let i = 0; i < 4; i++){ const l = new THREE.PointLight(0xffd8a0, 0, 9, 1.6); this.scene.add(l); this.pool.push(l); }
+    for (let i = 0; i < 4; i++){ const l = new THREE.PointLight(0xffd8a0, 0, this.K.light || 9, 1.6); this.scene.add(l); this.pool.push(l); }
     this.power = 1; this.flash = 0;
   }
   // power: 1 = lights on, 0 = blackout; flicker handled by the caller
   setPower(v){
     this.power = v;
     this.M.lamp.emissiveIntensity = 1.6 * v;
-    this.hemi.intensity = 0.06 + 0.5 * v;
+    this.hemi.intensity = 0.06 + (this.look === 'manor' ? 0.85 : 0.5) * v;     // (the house's big rooms need more light)
   }
   updateLights(head, dt){
     // the four lamps nearest you get real lights

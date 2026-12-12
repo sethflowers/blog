@@ -309,3 +309,26 @@ each game, a game opens this one, the whole of it, over itself:
 - A game that opens it should register the creator's service worker too, so the designer works offline.
 - The creator's test opens it embedded: straight into the designer, ✓ Done hands the person back with a
   picture, and the standalone save's work in progress is unchanged.
+
+## Version 1.8: a man or a woman, and men look like men
+
+The user: "we should never see a guy with a chest or a skirt in the character creator." There were
+three ways that happened. The Female ↔ Male slider started halfway, so a new or blank person (and the
+"Alex" preset) was in between. Random men got a random bust size, and MakeHuman has bust shapes for men
+too. And every skirt, dress and pair of heels was offered whoever you were making.
+
+- **Man or woman is two buttons** (👨 Man, 👩 Woman), nothing in between. It's still the same control
+  underneath (saved as 1 or 0, with a step of 1), so codes and saves keep working. Blank people and
+  "Alex" are men; "Punk Pat" is a woman.
+- **A man has an ordinary chest**: the Bust sliders only show for a woman, and a man's are always
+  average. That is the plain male chest.
+- **A man is never offered women's clothes**: dresses, skirts, women's suits and outfits, the fitted
+  T-shirt, heels, flats, strap shoes, women's boots. Switching someone to a man takes off anything
+  like that and gives him the men's equivalent. Random men only get men's clothes.
+- **Old saves, codes and seed numbers**: everything goes through `upgrade()`, which now calls
+  `fitSex()`, so an old in-between person opens as a man or a woman (whichever side they were on), and a
+  man is put into trousers. Seed numbers still give the same face and build; a man is now exactly a man,
+  so Person 1234's fingerprint in the test changed.
+- Resetting the Body tab keeps the person a man or a woman.
+- Tests: the two buttons, the Bust slider only for women, a man's skirt coming off, nothing womanly
+  offered to a man, 3000 random people and every preset, an old in-between save.

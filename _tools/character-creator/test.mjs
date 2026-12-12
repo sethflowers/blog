@@ -50,7 +50,8 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, r));
 const BASE = `http://127.0.0.1:${server.address().port}/experiments/character-creator/`;
 // Person 1234 as versions 1.0 to 1.3 made them (checked against a checkout of 1.3 with its own data)
-const PIN_1234 = 1568467227;
+// (1.8: a random man is exactly a man now, with an ordinary chest, so Person 1234 changed once, on purpose)
+const PIN_1234 = -368304246;
 
 let failures = 0;
 const T0 = Date.now();
@@ -121,7 +122,8 @@ check(!bad.length, 'every tab has controls' + (bad.length ? ': empty ' + bad.joi
 await ev(`__cc.showCat('face')`); await wait(200);
 await shot('03-face-tab');
 
-// parts and clothes
+// parts and clothes (on a woman: a man is never offered women's clothes)
+await ev(`__cc.setValue('macro.gender', 0)`);
 await ev(`__cc.setValue('hair.style', 'long01')`); await ev(`__cc.setValue('outfit.outfit', 'female_casualsuit01')`); await ev(`__cc.setValue('outfit.shoes', 'none')`); await settle();
 const worn = await ev('[...__cc.character.human.worn]');
 check(worn.includes('long01') && worn.includes('female_casualsuit01') && !worn.some((w) => w.startsWith('shoes')), 'hair, outfit and bare feet change what is worn');
@@ -165,6 +167,30 @@ await ev(`__cc.setValue('outfit.mode', 'mix'); __cc.setValue('outfit.top', 'namu
 w = await ev('[...__cc.character.human.worn]');
 check(w.includes('namuhekam_male_polo_shirt') && w.includes('toigo_long_full_skirt') && w.includes('spamrakuen_tbm_glasses_frames_01') && !w.includes('female_casualsuit01'), 'mix and match a top and bottoms, and glasses');
 check(await ev(`!!document.querySelector('#side-body') && (__cc.showCat('clothes'), [...document.querySelectorAll('#side-body .lab b')].some((b) => b.textContent === 'Top'))`), 'the Clothes tab shows Top and Bottoms when mixing');
+// (a report: "we should never see a guy with a chest or a skirt"): man or woman is two buttons, and a
+// man gets a man's chest and is never offered, or left wearing, a skirt, a dress or women's shoes
+{
+  await ev(`__cc.showCat('body')`);
+  const r = await ev(`(() => {
+    const labels = () => [...document.querySelectorAll('#side-body .lab b')].map((b) => b.textContent);
+    const btn = (t) => [...document.querySelectorAll('#side-body button')].find((b) => b.textContent.includes(t));
+    const out = { buttons: !!btn('Man') && !!btn('Woman'), womanBust: false, manBust: true };
+    btn('Woman').click(); out.womanBust = labels().includes('Bust');
+    __cc.setValue('macro.cup', 1); __cc.setValue('outfit.mode', 'mix'); __cc.setValue('outfit.bottom', 'toigo_tiered_skirt');
+    btn('Man').click(); out.manBust = labels().includes('Bust');
+    const S = __cc.spec; out.gender = S.macro.gender; out.cup = S.macro.cup; out.bottom = S.outfit.bottom;
+    __cc.showCat('clothes');
+    out.offered = [...document.querySelectorAll('#side-body button')].map((b) => b.textContent);
+    return out;
+  })()`);
+  check(r.buttons && r.gender === 1 && r.cup === 0.5 && r.womanBust && !r.manBust, 'Man or woman is two buttons; a man has an ordinary chest and no Bust slider');
+  check(!/skirt/.test(r.bottom) && !r.offered.some((t) => /skirt|dress|gown|Ballet|T-bar|Fitted/i.test(t)), 'a man\'s skirt comes off, and no skirts, dresses or women\'s shoes are offered to him');
+  const rand = await ev(`(() => { let bad = []; for (let k = 1; k <= 3000; k++){ const s = __cc.fromSeed(k); const m = s.macro.gender; if (m !== 0 && m !== 1) bad.push(k + ' in between'); if (m === 1 && (s.macro.cup !== 0.5 || /^(female_|toigo_female)|dress|skirt|_female$|t-bar|heroine|flats|mj_cloth/.test([s.outfit.outfit, s.outfit.top, s.outfit.bottom, s.outfit.shoes].join(' ')))) bad.push(k); } for (const p of __cc.PRESETS()){ const m = p.macro.gender; if (m !== 0 && m !== 1) bad.push(p.name); } return bad; })()`);
+  check(!rand.length, '3000 random people and every preset: each is a man or a woman, and no man has a bust or women\'s clothes' + (rand.length ? ': ' + rand.slice(0, 5).join(', ') : ''));
+  const oldSpec = await ev(`(() => { const s = __cc.fromSeed(77); s.macro.gender = 0.62; s.macro.cup = 0.9; s.outfit.mode = 'mix'; s.outfit.bottom = 'toigo_tiered_skirt'; const u = __cc.upgrade(s); return [u.macro.gender, u.macro.cup, u.outfit.bottom]; })()`);
+  check(oldSpec[0] === 1 && oldSpec[1] === 0.5 && !/skirt/.test(oldSpec[2]), 'an older save of an in-between man with a bust and a skirt opens as a man in trousers');
+  await ev(`__cc.setValue('macro.gender', 0)`);
+}
 await ev(`__cc.setValue('hair.style', 'long01'); __cc.setValue('outfit.hat', 'joepal_xmas_cap')`); await settle();
 const hat = await ev(`(() => { const H = __cc.character.human; const top = (id) => { const p = H.parts.get(id).geo.attributes.position.array; let m = -1e9; for (let i = 1; i < p.length; i += 3) m = Math.max(m, p[i]); return m; }; return { hair: top('long01'), hat: top('joepal_xmas_cap') }; })()`);
 check(hat.hair < hat.hat, `hair is pressed down under a hat (hair top ${hat.hair.toFixed(3)} < hat top ${hat.hat.toFixed(3)})`);
@@ -351,7 +377,7 @@ if (FULL){
   await tp.waitForTimeout(600);
   const cdp = await tctx.newCDPSession(tp);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const r = await tp.evaluate(`(() => { const e = document.querySelectorAll('#side-body .rng')[2]; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + b.height / 2, w: b.width }; })()`);
+  const r = await tp.evaluate(`(() => { const e = document.querySelectorAll('#side-body .rng')[1];   /* (age, height: man or woman is buttons since 1.8) */ const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + b.height / 2, w: b.width }; })()`);
   await tp.evaluate('__cc.spec.macro.height = 0.5');
   const val = () => tp.evaluate('__cc.spec.macro.height');
   await touch('touchStart', r.x + r.w * 0.2, r.y);

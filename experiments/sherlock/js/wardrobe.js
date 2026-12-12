@@ -28,6 +28,8 @@ const BOTTOMS = { male: ['toigo_wool_pants', 'cortu_cargo_pants'], female: ['toi
 const HAIR_STYLES = { male: ['short01', 'short02', 'short03', 'short04', 'afro01'], female: ['long01', 'bob01', 'bob02', 'ponytail01', 'braid01', 'afro01'] };
 const SHOES = { workboot: ['shoes03', 'culturalibre_male_boots'], welly: ['culturalibre_heroine_boots_1'], trainer: ['shoes05', 'shoes06'],
   smooth: ['shoes04', 'shoes01'], heel: ['cortu_t-bar', 'toigo_ballet_flats'], clog: ['shoes02'] };
+// (men never wear women's shoes: a man's small heel is an ankle boot, his wellies plain boots)
+const SHOES_MEN = { heel: ['toigo_ankle_boots_male'], welly: ['culturalibre_male_boots'] };
 // the staff: a conductor's or captain's navy uniform, a butler's suit
 const STAFF = {
   conductor: { coatHex: '#1c2848', mode: 'mix', top: 'namuhekam_male_polo_shirt', topTint: '#24365c', bottom: 'toigo_wool_pants', bottomTint: '#24365c', shoes: 'shoes04' },
@@ -36,7 +38,7 @@ const STAFF = {
 };
 // every part a made-up person (or the staff) can wear: the service worker saves these for offline
 export const WARDROBE = [...new Set([...TOPS.male, ...TOPS.female, ...BOTTOMS.male, ...BOTTOMS.female, ...HAIR_STYLES.male, ...HAIR_STYLES.female,
-  ...Object.values(SHOES).flat(), 'male_elegantsuit01'])];
+  ...Object.values(SHOES).flat(), ...Object.values(SHOES_MEN).flat(), 'male_elegantsuit01'])];
 
 const hash = (n) => { let x = n >>> 0; x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
 const pickBy = (list, n) => list[Math.floor(hash(n) * list.length) % list.length];
@@ -56,9 +58,9 @@ export function specFor(p, kind = 'person'){
   const female = !!p.female, sex = female ? 'female' : 'male', n = p.seed;
   // man or woman (keeping the seed's own leaning, just on the right side), age
   const g = s.macro.gender;
-  s.macro.gender = female ? Math.min(g, 0.3) : Math.max(g, 0.75);
+  s.macro.gender = female ? 0 : 1; void g;     // (1.5: a man or a woman, nothing in between)
   s.macro.age = p.age || 35;
-  s.macro.cup = Math.min(s.macro.cup, 0.55);
+  s.macro.cup = female ? Math.min(s.macro.cup, 0.55) : 0.5;
   // hair: one of the plain styles, in the clue's colour (never bald: a hair is a clue)
   s.hair.style = pickBy(HAIR_STYLES[sex], n * 7 + 1);
   s.hair.color = HAIR_SPEC[p.hair] || HAIR_SPEC.brown;
@@ -72,7 +74,7 @@ export function specFor(p, kind = 'person'){
     s.outfit.topTint = 'none';
     s.outfit.bottom = pickBy(BOTTOMS[sex], n * 7 + 3);
     s.outfit.bottomTint = p.coat === 'black' || p.coat === 'blue' ? '#6b6e74' : '#1c1c1e';
-    s.outfit.shoes = pickBy(SHOES[p.sole] || SHOES.smooth, n * 7 + 4);
+    s.outfit.shoes = pickBy((!female && SHOES_MEN[p.sole]) || SHOES[p.sole] || SHOES.smooth, n * 7 + 4);
   }
   s.outfit.shoeTint = 'none';
   s.style.render = 'real'; s.style.cartoon = 0;

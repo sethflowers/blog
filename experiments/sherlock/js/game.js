@@ -73,7 +73,7 @@ export class Game {
   save(){
     if (!this.m || this.stage === 'result') return;
     const me = this.app.myPos();
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, seed: this.meta.seed, difficulty: this.meta.difficulty, location: this.m.location, cast: this.meta.cast, mystery: this.m, specs: this.specs, case: this.kase.save(), player: { x: me.x, z: me.z, yaw: this.app.myYaw() - Math.PI } })); } catch (e) { /* storage full: carry on */ }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 4, seed: this.meta.seed, difficulty: this.meta.difficulty, location: this.m.location, cast: this.meta.cast, mystery: this.m, specs: this.specs, case: this.kase.save(), player: { x: me.x, z: me.z, yaw: this.app.myYaw() - Math.PI } })); } catch (e) { /* storage full: carry on */ }
   }
   async setup(m, savedCase, meta){
     const app = this.app;
@@ -568,5 +568,8 @@ function upgrade(S){
   if (S.v < 3){ try { localStorage.removeItem(SAVE_KEY); localStorage.setItem('sherlock-old-case', '1'); } catch (e) {} return null; }
   if (!S.location) S.location = 'train';     // (1.0 only had the train)
   if (!S.cast) S.cast = [];
+  // (1.5: everyone is a man or a woman, nothing in between, so heights change a little: a case saved
+  // before that makes its people again, the same people, so they still stand as tall as their clues say)
+  if (S.v < 4){ delete S.specs; S.v = 4; }
   return S;
 }

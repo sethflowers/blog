@@ -37,7 +37,14 @@ const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerH
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 
 // ---------- the train and the game ----------
-let train = new Train(scene, 'train');
+// (the title screen shows the place of the case you're on, or the one you last chose)
+const LAST_PLACE = 'sherlock-last-place';
+function startPlace(){
+  try { const S = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (S && LOCATIONS[S.location]) return S.location; } catch (e) {}
+  try { const l = localStorage.getItem(LAST_PLACE); if (LOCATIONS[l]) return l; } catch (e) {}
+  return 'train';
+}
+let train = new Train(scene, startPlace());
 const crime = new Scene3D(train);
 const panel = new ScreenPanel();
 const tablet = new Tablet();
@@ -533,7 +540,8 @@ async function play(vrToo){
 async function newCasePanel(){
   const cast = (await listCast()).filter((p) => p.photos && p.photos.front);
   if (mode === 'title'){ mode = 'screen'; $('title').classList.add('hidden'); document.body.classList.add('playing'); }
-  const st = newCasePanel.st = newCasePanel.st || { useCast: cast.length > 0, location: 'train' };
+  let last = null; try { last = localStorage.getItem(LAST_PLACE); } catch (e) {}
+  const st = newCasePanel.st = newCasePanel.st || { useCast: cast.length > 0, location: LOCATIONS[last] ? last : 'train' };
   const go = (d) => async () => {
     closePanels();
     // (if making the case fails, say so and bring the choice back: never leave you where you were)
@@ -542,7 +550,7 @@ async function newCasePanel(){
     refreshTablet(); updateHUD();
   };
   const sections = [
-    { heading: 'Where?', grid: LOCATION_IDS.map((id) => { const L = LOCATIONS[id]; return { label: `${L.icon} ${L.short}`, sub: L.name, on: st.location === id, go: () => { st.location = id; sfx.click(); newCasePanel(); } }; }), cols: 3, cellH: 110 },
+    { heading: 'Where?', grid: LOCATION_IDS.map((id) => { const L = LOCATIONS[id]; return { label: `${L.icon} ${L.short}`, sub: L.name, on: st.location === id, go: () => { st.location = id; try { localStorage.setItem(LAST_PLACE, id); } catch (e) {} sfx.click(); newCasePanel(); } }; }), cols: 3, cellH: 110 },
     { text: `${LOCATIONS[st.location].blurb} New people, a new crime, new clues. How hard should it be?` },
     { buttons: [
       { label: '🟢 Easy', kind: 'primary', go: go('easy') },

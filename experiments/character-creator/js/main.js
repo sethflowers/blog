@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { Studio, LIGHTS } from './studio.js';
 import { Character, loadCharacterData, SAVE_KEY } from './character.js';
-import { CATEGORIES, CONTROLS, CONTROL, get, set, defaults, clone, upgrade, randomize, fromSeed, fromCode, toCode, PRESETS, snap, MAX_SEED } from './spec.js';
+import { CATEGORIES, CONTROLS, CONTROL, get, set, defaults, clone, upgrade, randomize, fromSeed, fromCode, toCode, PRESETS, snap, MAX_SEED, fitSex, optionsFor } from './spec.js';
 import { ScreenPanel, VRBoard } from './ui.js';
 import { VR } from './vr.js';
 import { linkFor, codeIn, canScan, scan } from './share.js';
@@ -120,9 +120,11 @@ function balanceAncestry(moved){
   for (const k of others) m[k] = sum > 1e-6 ? m[k] / sum * rest : rest / 2;
 }
 function controlRow(c){
+  // man or woman: two buttons (a man gets a man's chest and men's clothes)
+  if (c.key === 'macro.gender') return { kind: 'choices', label: c.label, options: [{ value: 1, label: '👨 Man' }, { value: 0, label: '👩 Woman' }], get: () => spec.macro.gender, set: (v) => { spec.macro.gender = v; fitSex(spec); changed(); showCat(cat); } };
   if (c.type === 'slider') return sliderRow(c);
   if (c.type === 'color') return { kind: 'colors', label: c.label, palette: c.palette, get: () => get(spec, c.key), set: (v) => { set(spec, c.key, v); if (c.key === 'hair.color' && spec.brows.color === lastHair){ spec.brows.color = v; } lastHair = spec.hair.color; changed(); } };
-  return { kind: 'choices', label: c.label, options: c.options, grid: c.grid, get: () => get(spec, c.key), set: (v) => { set(spec, c.key, v); changed(); if (CONTROLS.some((x) => x.only && x.cat === c.cat)) showCat(cat); } };
+  return { kind: 'choices', label: c.label, options: optionsFor(c, spec), grid: c.grid, get: () => get(spec, c.key), set: (v) => { set(spec, c.key, v); changed(); if (CONTROLS.some((x) => x.only && x.cat === c.cat)) showCat(cat); } };
 }
 let lastHair = spec.hair.color;
 function rowsFor(id, vr = false){
@@ -284,7 +286,8 @@ $('b-share').onclick = () => showCat('saved');
 $('b-catrand').onclick = () => { const s = randomize(spec, cat); replaceSpec(s, true); toast('Random ' + CATEGORIES.find((c) => c.id === cat).label.toLowerCase()); };
 $('b-catreset').onclick = () => {
   const d = defaults(), s = clone(spec);
-  for (const c of CONTROLS) if (c.cat === cat){ if (c.mod) delete s.mods[c.key.slice(5)]; else set(s, c.key, get(d, c.key)); }
+  // (a man stays a man and a woman a woman)
+  for (const c of CONTROLS) if (c.cat === cat && c.key !== 'macro.gender'){ if (c.mod) delete s.mods[c.key.slice(5)]; else set(s, c.key, get(d, c.key)); }
   replaceSpec(s, true); toast('Back to the middle');
 };
 $('name').addEventListener('input', () => { spec.name = $('name').value.slice(0, 40); autosave(); });
@@ -550,7 +553,7 @@ if (EMBED){
 window.__cc = {
   get mode(){ return mode; }, get spec(){ return spec; }, set spec(s){ spec = s; }, get cat(){ return cat; }, get save(){ return save; },
   get building(){ return building; }, get stats(){ return stats; },
-  studio, character, data, panel, board, vr, linkFor, codeIn, CONTROLS, CONTROL, PRESETS, toCode, fromCode, fromSeed, randomize,
+  studio, character, data, panel, board, vr, linkFor, codeIn, CONTROLS, CONTROL, PRESETS, toCode, fromCode, fromSeed, randomize, upgrade,
   noRender: false, paused: false,
   startScreen, startVR, toTitle, showCat, undo, redo, randomPerson, openCode, saveCurrent, openSaved, removeSaved, replaceSpec, rebuild, changed, frameFor,
   setValue(key, v){ const c = CONTROL[key]; controlRow(c).set(v, true); },

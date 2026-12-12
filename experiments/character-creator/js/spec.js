@@ -51,7 +51,8 @@ const FIXED = [
   H('style.render', 'Drawn as', 'style', [o('real', 'Realistic'), o('soft', 'Animated'), o('toon', 'Toon'), o('clay', 'Clay')], 'real', { part: 'look' }),
   S('style.cartoon', 'Realistic ↔ Cartoon', 'style', { min: 0, max: 1, def: 0, part: 'shape', hint: 'Bigger head and eyes, smaller nose and mouth' }),
   S('style.outline', 'Toon outline', 'style', { min: 0, max: 1, def: 0.5, part: 'look', only: (s) => s.style.render === 'toon' }),
-  S('macro.gender', 'Female ↔ Male', 'body', { min: 0, max: 1, def: 0.5, part: 'shape' }),
+  // (1.8: a man or a woman, nothing in between: shown as two buttons, saved as 1 or 0)
+  S('macro.gender', 'Man or woman', 'body', { min: 0, max: 1, def: 1, step: 1, part: 'shape' }),
   S('macro.age', 'Age', 'body', { min: 11, max: 90, def: 25, step: 1, unit: 'years', part: 'shape' }),
   S('macro.height', 'Height', 'body', { min: 0, max: 1, def: 0.5, part: 'shape', show: 'height' }),
   S('macro.weight', 'Weight', 'body', { min: 0, max: 1, def: 0.5, part: 'shape' }),
@@ -60,8 +61,8 @@ const FIXED = [
   S('macro.african', 'African', 'body', { min: 0, max: 1, def: 1 / 3, part: 'shape', group: 'Ancestry' }),
   S('macro.asian', 'Asian', 'body', { min: 0, max: 1, def: 1 / 3, part: 'shape', group: 'Ancestry' }),
   S('macro.caucasian', 'European', 'body', { min: 0, max: 1, def: 1 / 3, part: 'shape', group: 'Ancestry' }),
-  S('macro.cup', 'Bust', 'body', { min: 0, max: 1, def: 0.5, part: 'shape', group: 'Bust' }),
-  S('macro.firmness', 'Bust firmness', 'body', { min: 0, max: 1, def: 0.5, part: 'shape', group: 'Bust' }),
+  S('macro.cup', 'Bust', 'body', { min: 0, max: 1, def: 0.5, part: 'shape', group: 'Bust', only: (s) => !isMan(s) }),
+  S('macro.firmness', 'Bust firmness', 'body', { min: 0, max: 1, def: 0.5, part: 'shape', group: 'Bust', only: (s) => !isMan(s) }),
   H('skin.texture', 'Skin', 'skin', [o('auto', 'Matches age and ancestry')], 'auto', { part: 'look', dynamic: 'skins' }),
   C('skin.tone', 'Skin tone', 'skin', ['auto', ...PALETTES.skin], 'auto', { part: 'look' }),
   S('skin.shine', 'Shine', 'skin', { min: 0, max: 1, def: 0.3, part: 'look' }),
@@ -141,6 +142,26 @@ function skinLabel(id){
   return `${A} ${E} ${g.startsWith('female') ? 'woman' : 'man'}${/\d/.test(g + (n || '')) ? ' 2' : ''}`;
 }
 
+// ---------- men and women ----------
+// clothes and shoes only women wear: never offered to a man, and taken off one (dresses, skirts, women's
+// suits and outfits, the fitted T-shirt, heels and flats)
+const WOMENS = /^(female_|toigo_female)|dress|skirt|_female$|^cortu_t-bar$|heroine_boots|ballet_flats|^toigo_flats$|mj_cloth_shoes/;
+export const womensOnly = (id) => !!id && WOMENS.test(id);
+export const isMan = (s) => !s.macro || s.macro.gender >= 0.5;
+const MENS = { 'outfit.outfit': 'male_casualsuit03', 'outfit.top': 'elvs_crude_t-shirt_male', 'outfit.bottom': 'toigo_wool_pants', 'outfit.shoes': 'shoes04' };
+// what a choice offers this person
+export const optionsFor = (c, spec) => (MENS[c.key] && isMan(spec) ? c.options.filter((o) => !womensOnly(o.value)) : c.options);
+// a man has a man's body (an ordinary chest) and men's clothes; a woman is all woman
+export function fitSex(s){
+  if (!s.macro) return s;
+  s.macro.gender = s.macro.gender >= 0.5 ? 1 : 0;
+  if (s.macro.gender === 1){
+    s.macro.cup = 0.5; s.macro.firmness = 0.5;
+    for (const k in MENS){ const v = get(s, k); if (womensOnly(v)) set(s, k, MENS[k]); }
+  }
+  return s;
+}
+
 export function get(spec, key){ const i = key.indexOf('.'), g = key.slice(0, i), k = key.slice(i + 1); return spec[g] ? spec[g][k] : undefined; }
 export function set(spec, key, v){ const i = key.indexOf('.'), g = key.slice(0, i), k = key.slice(i + 1); (spec[g] = spec[g] || {})[k] = v; }
 
@@ -192,7 +213,7 @@ export function upgrade(spec){
     else if (c.type === 'choice' && c.options.some((x) => x.value === v)) set(s, c.key, v);
   }
   s.v = SPEC_VERSION;
-  return s;
+  return fitSex(s);
 }
 
 // ---------- character codes ----------
@@ -269,15 +290,15 @@ export function randomize(spec, cat, seed = 1 + Math.floor(Math.random() * MAX_S
   const pick = (a) => a[Math.floor(r() * a.length)];
   const normal = (sd) => { let t = 0; for (let i = 0; i < 4; i++) t += r(); return (t - 2) * sd * 1.7; };
   const want = (c) => !cat || c.cat === cat;
-  const opts = (key) => CONTROL[key].options.map((x) => x.value).filter((v) => v !== 'none');
+  const opts = (key) => optionsFor(CONTROL[key], s).map((x) => x.value).filter((v) => v !== 'none');
   // a random person picks from the clothes there were in 1.0 (so old seed numbers keep their clothes);
   // the Clothes tab's own dice picks from them all
   const FIRST = { 'outfit.outfit': 12, 'outfit.shoes': 6, 'outfit.hat': 2 };
-  const pool = (key) => (cat === 'clothes' ? opts(key) : opts(key).slice(0, FIRST[key]));
+  const pool = (key) => (cat === 'clothes' ? opts(key) : CONTROL[key].options.map((x) => x.value).filter((v) => v !== 'none').slice(0, FIRST[key]).filter((v) => !(isMan(s) && womensOnly(v))));
   if (!cat || cat === 'body'){
     if (!cat){ s.seed = seed; delete s.presetOf; }
     const male = r() < 0.5;
-    s.macro.gender = male ? clamp(0.85 + normal(0.1), 0.6, 1) : clamp(0.12 + normal(0.1), 0, 0.4);
+    normal(0.1); s.macro.gender = male ? 1 : 0;     // (the draw is kept, so later draws are the same)
     s.macro.age = Math.round(clamp(r() < 0.12 ? 11 + r() * 8 : 20 + Math.pow(r(), 1.4) * 60, 11, 90));
     s.macro.muscle = clamp(0.5 + normal(0.18), 0, 1); s.macro.weight = clamp(0.48 + normal(0.18), 0, 1);
     s.macro.height = clamp(0.5 + normal(0.2), 0, 1); s.macro.proportions = clamp(0.55 + normal(0.15), 0, 1);
@@ -285,6 +306,7 @@ export function randomize(spec, cat, seed = 1 + Math.floor(Math.random() * MAX_S
     const sum = e[0] + e[1] + e[2];
     s.macro.african = e[0] / sum; s.macro.asian = e[1] / sum; s.macro.caucasian = e[2] / sum;
     s.macro.cup = clamp(0.5 + normal(0.2), 0, 1); s.macro.firmness = clamp(0.5 + normal(0.15), 0, 1);
+    if (male){ s.macro.cup = 0.5; s.macro.firmness = 0.5; }
   }
   const male = s.macro.gender > 0.5, dark = s.macro.african > 0.5, asian = s.macro.asian > 0.5, old = s.macro.age > 55;
   for (const c of CONTROLS){

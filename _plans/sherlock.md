@@ -340,3 +340,31 @@ whole designer, inside the game, on screens (VR inside the game can come later).
   are now saved as plain bytes and turned back into Blobs in memory when read. Photos saved by 1.3 are
   read in and converted the next time that person is saved. The test designs a photo person's body, edits
   and saves again, and checks that the three photos are stored as bytes and still decode.
+
+## Version 1.5: the house and the ship look like a house and a ship; men are men
+
+- **"I still have never seen any place but the train, no matter what I select."** 1.4 fixed the chooser,
+  and the right place *was* being built, but it didn't look like it. The country house and the liner
+  used the train's plan: rooms 3.8 m and 3.2 m across in a straight line, booth tables under a window
+  each, windows down both sides. In a screenshot of Blackwood Manor's dining room you'd swear you were
+  in a dining car with green wallpaper. Now (all in `train.js`, the same six places so the mystery
+  doesn't change):
+  - **Blackwood Manor**: big rooms, 9 m across with 3.7 m ceilings and wide double doors. The dining
+    room has one long table under chandeliers, high-backed chairs, candlesticks, a rug, sideboards,
+    palms and a seating corner by the windows. The drawing room has a sofa and armchairs round the fire
+    on a rug, plus a writing desk. Portraits hang on the inside walls, which have no windows (only the
+    garden side does). The kitchen has a big table and a dresser of plates; the bedrooms have double
+    beds with posts. The conservatory has a glass roof on white glazing bars over a low brick wall,
+    with planted beds down the middle. The point lights reach further and the sky light is brighter,
+    for the big rooms.
+  - **SS Aurora**: 4.8 m across, round tables for four in the dining saloon, painted cabin walls.
+  - The title screen shows the place of your saved case (or the one you last chose), not always the
+    train, and the chooser remembers your last place.
+  - Test: each place's rooms are the right size and furnished its own way.
+- **"We should never see a guy with a chest or a skirt in the character creator."** The creator's
+  1.8 (see `_plans/character-creator.md`): man or woman is a choice, men get an ordinary chest and are
+  never given women's clothes or shoes. Sherlock's made-up people use it: a man is exactly a man (he
+  used to be anywhere from 0.75 to 1 on the old slider) with an ordinary chest. A man whose clue is
+  "a small heel" wears men's ankle boots, and a man in wellies wears plain boots (before, ballet flats
+  or tall women's boots). Cases saved by 1.4 make their people again when loaded (the same people),
+  so heights still match the clues. Test: every man in a mystery has a man's chest, clothes and shoes.

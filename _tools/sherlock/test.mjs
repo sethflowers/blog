@@ -335,6 +335,13 @@ for (const [loc, seed] of [['manor', 61], ['ship', 62]]){
   await ev(`__sherlock.closePanels(); ${G}.newCase({ difficulty: 'easy', seed: ${seed}, location: '${loc}' })`);
   await pg.waitForFunction(() => __sherlock.game.stage === 'intro', null, { timeout: 60000 });
   check(await ev(`__sherlock.train.L.id === '${loc}' && ${G}.m.location === '${loc}'`), `${loc}: a new mystery there builds it`);
+  // ("I never see any place but the train"): the house had carriage-narrow rooms and looked like the train.
+  // Its rooms are big now (9 m across), the ship's wider than a carriage, and they're furnished their own way
+  const shape = await ev(`(() => { const T = __sherlock.train; return { w: T.K.hw * 2, chand: T.lamps.length, table: T.tables.length }; })()`);
+  check(loc === 'manor' ? shape.w >= 8.5 && shape.table === 1 : shape.w >= 4.5 && shape.table >= 6, `${loc}: rooms ${shape.w} m across, not a carriage (2.8 m), with ${loc === 'manor' ? 'one long dining table' : 'round tables'}`);
+  // (and nobody is a man with a bust, a dress or women's shoes)
+  const men = await ev(`${G}.specs.people.filter((s) => s && s.macro && s.macro.gender >= 0.5).map((s) => [s.macro.gender, s.macro.cup, s.outfit.outfit, s.outfit.top, s.outfit.bottom, s.outfit.shoes].join(' '))`);
+  check(men.length && men.every((t) => t.startsWith('1 0.5 ') && !/skirt|dress|_female|t-bar|ballet|flats|heroine/.test(t)), `${loc}: every man (${men.length}) has a man's chest and men's clothes and shoes`);
   await shot(`30-${loc}-intro`);
   await ev(`__sherlock.closePanels(); ${G}.blackout(true)`); await until(`${G}.stage === 'arrive'`, 6, `${loc}: the lights go out and come back`);
   const b = await ev(`${G}.where.body`);
