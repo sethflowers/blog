@@ -1,0 +1,9 @@
+{%- comment -%}
+  Replaces minima's header. Its menu listed every titled page, and since the experiments page was
+  unlinked there are none, which left an empty hamburger menu. Only the site title remains.
+{%- endcomment -%}
+<header class="site-header" role="banner">
+  <div class="wrapper">
+    <a class="site-title" rel="author" href="{{ "/" | relative_url }}">{{ site.title | escape }}</a>
+  </div>
+</header>
